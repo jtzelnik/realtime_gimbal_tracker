@@ -1,0 +1,59 @@
+# Defines a service, how to build docker image, and how to configure the container when it runs
+
+# service is a configuration describing how to create and manage one or more containers
+services:
+
+  # Name of a service, arbitrary.
+  hello_world:
+
+    # specifies the name and tag of the docker image associated with the service
+    # repository:tag
+    image: my-pytorch-app:latest
+
+    # specify how to build the image. default settings if absent
+    build:
+
+      # sets the docker build context. 
+      context: .
+
+      # specify the Dockerfile for building the image, relative to build context
+      dockerfile: Dockerfile
+
+    # select the runtime. This is needed for GPU access on orin nano
+    runtime: nvidia
+
+    # interprocess communication settings
+    #  ipc: host
+    #  host allows the container to access the host ipc namespace 
+    #  docker by default allocates 64 MB for private shared memory
+    shm_size: "2gb"
+    #    requests 2Gb /dev/shm allocation for the container
+
+    #  stdin_opn: and tty: allow for convinient use of the Bash shell specified by CMD
+    # Keeps standard terminal open
+    stdin_open: true
+    # allocates a pseudo-terminal
+    tty: true
+
+    # provides a bounded mount to the host directory
+    #  ./path_in_host:/path_in_container
+    volumes:
+      # gives shared volume for storing models
+     - ./models:/app/models
+      # exposes the host's USB devices to the container
+     - /dev/bus/usb:/dev/bus/usb
+
+    device_cgroup_rules:
+      #permits access to USB character devices (189), including devices that reconnect with a new divice number
+     - 'c 189:* rmw'
+
+    # normal webcam
+    #devices:
+    # - /dev/video0:/dev/video0
+
+# USAGE:
+#    docker compose run pytorch
+# docker compose invokes docker compose
+# run creates one-off container
+# pytorch identifies the service whose configuration to use, not necessarily the docker image name or container name
+

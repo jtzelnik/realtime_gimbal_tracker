@@ -1,0 +1,17 @@
+# Model weights and compiled models
+*.pt
+*.onnx
+*.engine
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editor temporary files
+*.swp
+*~
+.vscode/
+
+# Generated results
+runs/
