@@ -1,7 +1,6 @@
 #include <atomic>
 #include <csignal>
 #include <opencv2/opencv.hpp>
-
 #include "depthai/depthai.hpp"
 
 std::atomic<bool> quitEvent(false);
