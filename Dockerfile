@@ -27,7 +27,24 @@ RUN apt-get update && \
         libxrender1 \
         libboost-python-dev \
         libboost-thread-dev \
+        libopencv-dev \
     && rm -rf /var/lib/apt/lists/*
+
+# Build depthai-core (C++ API, v3) and install it to /opt/depthai
+#   pin a release tag instead of main once things work, for reproducible builds
+ARG DEPTHAI_CORE_REF=main
+RUN git clone --recursive --branch ${DEPTHAI_CORE_REF} \
+        https://github.com/luxonis/depthai-core.git /tmp/depthai-core \
+ && cmake -S /tmp/depthai-core -B /tmp/depthai-core/build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_SHARED_LIBS=ON \
+        -DCMAKE_INSTALL_PREFIX=/opt/depthai \
+ && cmake --build /tmp/depthai-core/build --target install \
+ && rm -rf /tmp/depthai-core /root/.cache/vcpkg \
+ && echo /opt/depthai/lib > /etc/ld.so.conf.d/depthai.conf && ldconfig
+
+# lets find_package(depthai) work without passing -DCMAKE_PREFIX_PATH every time
+ENV CMAKE_PREFIX_PATH=/opt/depthai
 
 # Download YOLOv5
 RUN git clone --depth 1 \

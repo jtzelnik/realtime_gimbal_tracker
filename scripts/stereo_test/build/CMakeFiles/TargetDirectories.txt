@@ -1,0 +1,3 @@
+/app/scripts/stereo_test/build/CMakeFiles/stereo_test.dir
+/app/scripts/stereo_test/build/CMakeFiles/edit_cache.dir
+/app/scripts/stereo_test/build/CMakeFiles/rebuild_cache.dir

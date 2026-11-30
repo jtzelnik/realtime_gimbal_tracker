@@ -1,0 +1,11 @@
+{
+  "name": "pytorch_vision",
+  "dockerComposeFile": "../docker-compose.yml",
+  "service": "hello_world",
+  "workspaceFolder": "/app",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "ms-vscode.cpptools", "ms-vscode.cmake-tools"]
+    }
+  }
+}
