@@ -3,3 +3,9 @@
 __pycache__/
 models/
 *.swp
+# build output from any CMake or colcon build, at any depth (x86 and arm64 builds differ,
+# so these must never be copied between machines through the image)
+**/build
+**/install
+**/log
+**/__pycache__

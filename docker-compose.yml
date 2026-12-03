@@ -22,12 +22,20 @@ services:
     # select the runtime. This is needed for GPU access on orin nano
     runtime: nvidia
 
-    # interprocess communication settings
-    #  ipc: host
-    #  host allows the container to access the host ipc namespace 
-    #  docker by default allocates 64 MB for private shared memory
-    shm_size: "2gb"
-    #    requests 2Gb /dev/shm allocation for the container
+    # ROS 2 networking
+    #  network_mode: host puts the container on the host's network stack, so DDS discovery
+    #  (multicast) reaches ROS nodes on the host, in other containers, or on the other
+    #  machine: with the same ROS_DOMAIN_ID, RViz on the laptop sees topics from the Orin
+    network_mode: host
+    #  ipc: host shares the host's IPC namespace and /dev/shm. Fast DDS (Jazzy's default
+    #  middleware) moves large messages through shared memory, which only works across
+    #  containers when they share /dev/shm. This replaces shm_size: the container now uses
+    #  the host's /dev/shm instead of a private 2 GB one
+    ipc: host
+
+    environment:
+      # nodes only see each other with the same domain id; use the same one on both machines
+      - ROS_DOMAIN_ID=0
 
     #  stdin_opn: and tty: allow for convinient use of the Bash shell specified by CMD
     # Keeps standard terminal open
@@ -41,12 +49,20 @@ services:
       # gives shared volume for storing models
      - ./models:/app/models
      - .:/app
-      # exposes the host's USB devices to the container
-     - /dev/bus/usb:/dev/bus/usb
+      # exposes the host's device nodes to the container (includes /dev/bus/usb for the OAK)
+      #  the whole /dev, not single devices, so hardware plugged in after the container
+      #  starts still shows up (the servo board appears as /dev/ttyACM0 when connected),
+      #  and the container still starts when the servos are unplugged. What the container
+      #  may actually open is limited by the device_cgroup_rules below
+     - /dev:/dev
 
     device_cgroup_rules:
       #permits access to USB character devices (189), including devices that reconnect with a new divice number
      - 'c 189:* rmw'
+      # USB CDC-ACM serial (166): the Waveshare servo board, /dev/ttyACM*
+     - 'c 166:* rmw'
+      # USB-serial adapters (188): /dev/ttyUSB*, in case the servo bus moves to one
+     - 'c 188:* rmw'
 
     # normal webcam
     #devices:

@@ -1,0 +1,7 @@
+<library path="pan_tilt_hardware">
+  <class name="pan_tilt_hardware/PanTiltHardware"
+         type="pan_tilt_hardware::PanTiltHardware"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Two STS3250 joints via a Feetech-compatible Waveshare USB serial adapter.</description>
+  </class>
+</library>
