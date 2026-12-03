@@ -1,4 +1,5 @@
 # Parameters for the OAK-D S2 ROS driver (depthai_ros_driver_v3), loaded by launch/oak.launch.py.
+# Restart the driver after changing anything (no rebuild needed with --symlink-install).
 # Names come from Luxonis' depthai-ros v3 parameter reference. The "i_" prefix means
 # "initial": read once when the driver starts, so restart the driver after changing them.
 #
@@ -29,15 +30,17 @@
 
     stereo:
       i_fps: 30.0
-      # extended disparity only helps closer than ~0.5 m and costs throughput (see stereo_test)
+      # extended disparity only helps closer than ~0.5 m and costs throughput
+      # (subpixel is on by default: finer depth, a bit more latency; i_subpixel: false to compare)
       i_extended_disp: false
 
     imu:
-      # BMI270 rates known to work (same as Luxonis' examples and stereo_test)
+      # BMI270 rates known to work (the ones Luxonis' own IMU examples use)
       i_acc_freq: 480
       i_gyro_freq: 400
       # accel (480 Hz) and gyro (400 Hz) arrive at different times; ROS's Imu message holds
       # both, so estimate the accel value at each gyro timestamp (one message per gyro sample)
       i_sync_method: LINEAR_INTERPOLATE_ACCEL
-      # send every IMU sample immediately instead of in groups of 5 (lower, steadier latency)
+      # send every IMU sample immediately instead of in groups of 5 (lower, steadier latency:
+      # measured ~19 ms -> ~11 ms average with `ros2 topic delay /oak/imu/data`)
       i_batch_report_threshold: 1

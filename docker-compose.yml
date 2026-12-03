@@ -1,9 +1,12 @@
 # Defines a service, how to build docker image, and how to configure the container when it runs
+# Used by VS Code (.devcontainer/devcontainer.json) and by plain `docker compose` commands.
+# Changes here only take effect when the container is recreated (VS Code: Rebuild Container).
 
 # service is a configuration describing how to create and manage one or more containers
 services:
 
-  # Name of a service, arbitrary.
+  # Name of a service, arbitrary. (devcontainer.json refers to it by this name; rename both
+  # together if you ever rename it)
   hello_world:
 
     # specifies the name and tag of the docker image associated with the service
@@ -19,7 +22,8 @@ services:
       # specify the Dockerfile for building the image, relative to build context
       dockerfile: Dockerfile
 
-    # select the runtime. This is needed for GPU access on orin nano
+    # select the runtime. This is needed for GPU access (Orin Nano, and the laptop's NVIDIA GPU;
+    # the host needs the NVIDIA Container Toolkit installed)
     runtime: nvidia
 
     # ROS 2 networking
@@ -40,7 +44,7 @@ services:
       # the host's value, or :0 if the host has none set (e.g. started over ssh)
       - DISPLAY=${DISPLAY:-:0}
 
-    #  stdin_opn: and tty: allow for convinient use of the Bash shell specified by CMD
+    #  stdin_open: and tty: allow for convenient use of the Bash shell specified by CMD
     # Keeps standard terminal open
     stdin_open: true
     # allocates a pseudo-terminal
@@ -49,8 +53,9 @@ services:
     # provides a bounded mount to the host directory
     #  ./path_in_host:/path_in_container
     volumes:
-      # gives shared volume for storing models
+      # gives shared volume for storing models (folder isn't in git; created if missing)
      - ./models:/app/models
+      # the whole repo at /app: edits on the host and in the container are the same files
      - .:/app
       # exposes the host's device nodes to the container (includes /dev/bus/usb for the OAK)
       #  the whole /dev, not single devices, so hardware plugged in after the container
@@ -62,20 +67,22 @@ services:
      - /tmp/.X11-unix:/tmp/.X11-unix
 
     device_cgroup_rules:
-      #permits access to USB character devices (189), including devices that reconnect with a new divice number
+      # permits access to USB character devices (189, e.g. the OAK), including devices that
+      # reconnect with a new device number
      - 'c 189:* rmw'
       # USB CDC-ACM serial (166): the Waveshare servo board, /dev/ttyACM*
      - 'c 166:* rmw'
       # USB-serial adapters (188): /dev/ttyUSB*, in case the servo bus moves to one
      - 'c 188:* rmw'
 
-    # normal webcam
-    #devices:
-    # - /dev/video0:/dev/video0
+    # normal webcam: /dev is already mounted above, so only permission is missing; add
+    #  - 'c 81:* rmw'   (video4linux devices, /dev/video*) to device_cgroup_rules
 
-# USAGE:
-#    docker compose run pytorch
-# docker compose invokes docker compose
-# run creates one-off container
-# pytorch identifies the service whose configuration to use, not necessarily the docker image name or container name
-
+# USAGE (from this folder, on the host):
+#    docker compose build                    build the image (unchanged steps show CACHED)
+#    docker compose up -d                    create + start the container in the background
+#    docker compose exec hello_world bash    open a shell inside the running container
+#    docker compose down                     stop + delete the container (image and files stay)
+# "hello_world" is the service name above, not the image or container name.
+# Without VS Code, run `xhost +si:localuser:root` on the host first for GUI windows
+# (VS Code does that itself, see devcontainer.json).

@@ -2,7 +2,10 @@
 
 Run it next to hardware.launch.py or view.launch.py: those publish the robot's TF
 (including oak_link). This file attaches the camera's frames to oak_link.
-Only one program can use the camera at a time, so stop stereo_test first.
+Only one program can use the camera at a time.
+
+Topics: /oak/rgb/image_raw, /oak/stereo/image_raw (depth, mm, aligned to RGB),
+/oak/*/camera_info, /oak/imu/data. Details in the top-level README ("The camera in ROS").
 """
 
 from launch import LaunchDescription

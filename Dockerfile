@@ -1,4 +1,7 @@
-
+# Image for the pan/tilt tracker: NVIDIA PyTorch + ROS 2 Jazzy + DepthAI (OAK-D) + YOLOv5.
+# Meant to build natively on both the x86 laptop and the Jetson Orin Nano (arm64) from this one
+# file (laptop verified; Orin not yet).
+# See README.md for how it's used. Comment-only edits here don't invalidate Docker's cache.
 
 # gets the nvidia provided image with ubuntu 24 and pytorch
 FROM nvcr.io/nvidia/pytorch:26.11-py3
@@ -30,7 +33,7 @@ RUN apt-get update && \
         libopencv-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# ROS 2 Jazzy + what the pan_tilt_ros2 packages need (ros2_control, URDF, RViz, Tk sliders)
+# ROS 2 Jazzy + what the robot packages in ros2_ws need (ros2_control, URDF, RViz, Tk sliders)
 #   + the OAK-D ROS driver (depthai-ros v3)
 #   Jazzy is the ROS release for Ubuntu 24.04, which this NVIDIA image is built on.
 #   Every package here exists for both amd64 (laptop) and arm64 (Orin Nano), so the same
@@ -38,10 +41,14 @@ RUN apt-get update && \
 #   ros2-apt-source is the official package that adds the ROS apt repository + signing key
 #
 #   DepthAI (the OAK library): ros-jazzy-depthai-ros-v3 brings ros-jazzy-depthai-v3, the C++
-#   DepthAI core built and released for Jazzy, version-matched to the ROS driver. It replaces
-#   the old from-source depthai-core build (/opt/depthai): one C++ DepthAI in the image, used
-#   by both the ROS driver and scripts/stereo_test, so the two can never mix versions.
-#   It installs into /opt/ros/jazzy and is found by find_package(depthai) once ROS is sourced.
+#   DepthAI core built and released for Jazzy, version-matched to the ROS driver. It's the
+#   only C++ DepthAI in the image (it replaced an earlier from-source depthai-core build in
+#   /opt/depthai): two copies of the same library in one image can load the wrong one at
+#   runtime. Don't add another; use this one from C++ code too.
+#   It installs into /opt/ros/jazzy. In CMake: find_package(depthai_v3 CONFIG REQUIRED)
+#   (ROS renamed the package from "depthai" so it can coexist with DepthAI v2).
+#   Note: on Humble/Jazzy the v3 packages end in "-v3"; if apt can't find them, newer builds
+#   may only be in the ROS testing repo (apt-get install ros2-testing-apt-source).
 ENV ROS_DISTRO=jazzy
 RUN apt-get update && apt-get install -y --no-install-recommends \
         curl ca-certificates software-properties-common \
