@@ -39,3 +39,5 @@
       # accel (480 Hz) and gyro (400 Hz) arrive at different times; ROS's Imu message holds
       # both, so estimate the accel value at each gyro timestamp (one message per gyro sample)
       i_sync_method: LINEAR_INTERPOLATE_ACCEL
+      # send every IMU sample immediately instead of in groups of 5 (lower, steadier latency)
+      i_batch_report_threshold: 1
