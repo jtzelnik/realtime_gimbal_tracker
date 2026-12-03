@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>laser_driver</name><version>0.1.0</version>
+  <description>Switches the laser module through a Jetson GPIO line (Linux GPIO character device), with a dead-man timeout: /laser/enable in, /laser/state out</description>
+  <maintainer email="maintainer@example.com">Robot maintainer</maintainer>
+  <license>LicenseRef-Project-Source</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend><depend>std_msgs</depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

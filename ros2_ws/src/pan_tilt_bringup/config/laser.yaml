@@ -1,0 +1,5 @@
+# Laser on/off driver (laser_driver/laser_node), loaded by launch/laser.launch.py.
+laser:
+  ros__parameters:
+    gpio_line: PG.06    # Orin header pin 32 (GPIO07) -> 100 ohm -> IRLB8721 gate
+    timeout_ms: 200     # dead-man: off unless /laser/enable gets `true` at least this often

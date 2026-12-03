@@ -75,6 +75,12 @@ services:
       # USB-serial adapters (188): /dev/ttyUSB*, the TFmini's FTDI cable (and the servo bus,
       #  if it ever moves to one). The /dev/serial/by-id/ names are links to these
      - 'c 188:* rmw'
+      # GPIO controllers: /dev/gpiochip*, for the laser's on/off pin. 254 is the usual number
+      #  (GPIO registers early, and the kernel hands out these numbers from 254 down), but it's
+      #  picked at boot: check with `ls -l /dev/gpiochip0` on the host (the number before the
+      #  comma), change it here if it differs, then recreate the container. On the laptop it lets the container open the laptop's own GPIO
+      #  controller, which nothing here uses
+     - 'c 254:* rmw'
 
     # normal webcam: /dev is already mounted above, so only permission is missing; add
     #  - 'c 81:* rmw'   (video4linux devices, /dev/video*) to device_cgroup_rules

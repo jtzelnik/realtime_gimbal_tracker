@@ -1,7 +1,7 @@
 # ros2_ws — pan/tilt robot packages
 
-Working draft. The ROS 2 Jazzy workspace for the two-axis STS3250 gimbal, its OAK-D S2 and
-its TFmini Plus lidar.
+Working draft. The ROS 2 Jazzy workspace for the two-axis STS3250 gimbal, its OAK-D S2, its
+TFmini Plus lidar and its laser.
 How to build and run the container is in the top-level `README.md`; this file is about the
 robot itself: what each package does, calibration, limits, commissioning, frames.
 
@@ -24,27 +24,29 @@ source install/setup.bash
 | `pan_tilt_bringup` | launch + config | **every launch file** and config, see below |
 | `pan_tilt_tools` | Python nodes | `homing` (smooth startup move to zero, then exits) and `sliders` (Tk window to move yaw/pitch by hand); see its README |
 | `tfmini_driver` | C++ node | reads the TFmini Plus lidar over its serial port, publishes `/tfmini/range`; see "TFmini" below |
+| `laser_driver` | C++ node | switches the laser through a GPIO pin, with a dead-man timeout: `/laser/enable` in, `/laser/state` out; see "Laser" below |
 
 Launch files (all in `pan_tilt_bringup/launch/`):
 
 | File | Starts |
 |---|---|
-| `all.launch.py` | `home` + `oak` + `tfmini`: everything, sliders once homing is `READY` (`sliders:=false` / `show_rviz:=false` for headless, `tfmini:=false` without the lidar) |
+| `all.launch.py` | `home` + `oak` + `tfmini` + `laser`: everything, sliders once homing is `READY` (`sliders:=false` / `show_rviz:=false` for headless, `tfmini:=false` without the lidar, `laser:=false` without the laser driver) |
 | `home.launch.py` | robot_state_publisher, ros2_control (the servo plugin), both controllers, homing, RViz (`show_rviz`) |
 | `sliders.launch.py` | the slider GUI |
 | `oak.launch.py` | camera driver + the `oak_link -> oak` mount transform |
 | `tfmini.launch.py` | lidar driver, on the FTDI USB cable (`port:=...` for another port) |
+| `laser.launch.py` | laser on/off driver (header pin 32); Orin only |
 | `view.launch.py` | no motors: model, fake joint sliders (joint_state_publisher_gui), RViz |
 | `monitor.launch.py` | for another machine: RViz (`monitor.rviz`, compressed images) + sliders, nothing else |
 
 Config (`pan_tilt_bringup/config/`): `controllers.yaml` (controller manager + both
 controllers), `homing.yaml` (homing speeds, tolerances, limits), `oak.yaml` (camera),
-`tfmini.yaml` (lidar).
+`tfmini.yaml` (lidar), `laser.yaml` (laser pin and dead-man timeout).
 
 How `all.launch.py` sequences things: the homing node **exits** when it's done (0 =
 `READY`, 1 = `FAULT`). `home.launch.py` watches for that exit and starts the sliders only on
-a 0; on a fault it prints why and leaves the sliders off. The camera and lidar start right
-away, in parallel with homing.
+a 0; on a fault it prints why and leaves the sliders off. The camera, lidar and laser driver
+start right away, in parallel with homing (the laser driver just holds the laser off).
 
 Joints: `yaw_joint` (pan, `base_link -> yaw_link`) and `pitch_joint` (tilt,
 `yaw_link -> pitch_link`). Everything that talks to the controller uses the order
@@ -327,6 +329,82 @@ If a JetPack update fixes the header: wiring as in the table above but white -> 
   the baud rate first. The driver doesn't send commands yet.
 - Check the mount against reality: the laser dot, the camera and the TFmini all see the same
   point, which gives the TFmini's real position and aim.
+
+---
+
+## Laser
+
+Quarton VLM-520-03-LPT: a 520 nm green dot module, under 1 mW (Class 2), 7–10 V at ~80 mA, with
+its own constant-power driver inside. **Its metal case is connected to + (positive)**: keep it
+in the plastic clamp, never touching metal or the frame.
+
+### Circuit (breadboard)
+
+```
+12 V in -> PTC fuse -> 1N5819 (stripe toward the regulator) -> kill switch -> L7809CV IN
+L7809CV OUT (9 V) -> laser red          laser black -> IRLB8721 drain (middle leg)
+IRLB8721 source (right leg) -> ground   Orin header pin 32 -> 100 ohm -> IRLB8721 gate (left leg)
+100 kohm from gate to ground            Orin header pin 30 (GND) -> breadboard ground
+L7809CV caps: 0.33 uF IN-GND, 0.1 uF OUT-GND, close to its legs
+```
+
+- The MOSFET is a switch in the laser's ground lead ("low side"). Pin 32 high (3.3 V) = gate
+  on = laser on. The IRLB8721 is fully on at 3.3 V; a 2N7000 may not be.
+- The 100 kohm pull-down keeps the gate off whenever nothing drives pin 32.
+- With low-side switching, the laser's red lead and case stay at +9 V even while it's off.
+- The kill switch cuts the 12 V itself, so it works whatever the software does.
+- Servo power stays off this breadboard (amps); only the grounds are shared.
+- Commission in this order: regulator alone (9 V at OUT, laser unplugged), then pin 32 with a
+  meter, then the laser with the kill switch off, then the kill switch on, aimed at a wall.
+
+### Software
+
+`laser_driver` (C++ node `laser_node`, node name `laser`), started by `laser.launch.py` and
+`all.launch.py`:
+
+- On start it claims GPIO line **`PG.06`** (= header pin 32) as an output **at 0 = off**,
+  in one step, so it can't glitch on.
+- `/laser/enable` (`std_msgs/Bool`): `true` turns the laser on, `false` off.
+- **Dead-man rule:** `true` only lasts `timeout_ms` (200 ms). Whoever wants it on has to keep
+  saying so (the tracker: every frame while it has a lock). If that program crashes, hangs,
+  or its messages stop (Wi-Fi), the laser goes off by itself within ~220 ms.
+- `/laser/state` (`std_msgs/Bool`): what the pin is actually doing, on every change; a
+  subscriber that starts later still gets the latest value.
+- On Ctrl+C it sets the pin low, then releases it.
+- It talks to the kernel's GPIO device directly (`/dev/gpiochip*`, the same interface
+  libgpiod uses), so it needs no GPIO library. The container may open those devices because
+  of the `c 254:* rmw` rule in `docker-compose.yml`.
+
+Try it (Orin, with `all.launch.py` or `laser.launch.py` running):
+
+```bash
+ros2 topic pub -r 20 /laser/enable std_msgs/msg/Bool "{data: true}"
+```
+
+`ros2 topic pub` publishes a message from the command line; `-r 20` repeats it 20 times a
+second, which satisfies the dead-man. The laser stays on while it runs; Ctrl+C and it goes
+off within ~0.2 s (the driver logs `no enable=true for 200 ms: laser off`). Watch the state:
+`ros2 topic echo /laser/state`.
+
+### Not verified yet
+
+- **What pin 32 does when no program holds it**: at boot, before the driver starts, after it
+  exits. The pull-down only wins if the Orin side isn't actively driving the pin high. Check
+  once with a meter on pins 32/30 through a reboot and with the driver stopped: it must stay
+  near 0 V. Until then, keep the **kill switch off** whenever the driver isn't running.
+- Pin 32 under load (100 kohm to ground): should still read >= 3.0 V when on. The header pins
+  pass through a level shifter with weak drive; a MOSFET gate is an easy load, but measure.
+- Turn-on time of the laser module (its internal driver ramps up): matters for the
+  blink-on-alternate-frames idea for finding the dot in the camera image.
+
+### Problems
+
+| Symptom | Cause / fix |
+|---|---|
+| `no GPIO line named PG.06; could not open: /dev/gpiochip0 (Operation not permitted) ...` | the container isn't allowed the GPIO devices: the `c 254:* rmw` number doesn't match `ls -l /dev/gpiochip0` on the host, or the container wasn't recreated |
+| `no GPIO line named PG.06` (no "could not open" part) | not on the Orin (the laptop has no such pin: `all.launch.py laser:=false` there), or the name differs on this JetPack: `sudo gpioinfo \| grep PG` on the host |
+| `cannot claim PG.06 ...: Device or resource busy` | something else holds the pin, e.g. a `gpioset` still running in another terminal |
+| laser flickers off while you publish `true` | messages arriving more than 200 ms apart (Wi-Fi from the laptop); publish on the Orin, raise `-r`, or raise `timeout_ms` |
 
 ---
 

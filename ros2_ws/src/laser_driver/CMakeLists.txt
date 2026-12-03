@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.10)
+project(laser_driver)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
+
+add_executable(laser_node src/laser_node.cpp src/gpio_line.cpp)
+target_include_directories(laser_node PRIVATE include)
+ament_target_dependencies(laser_node rclcpp std_msgs)
+# lib/<package>/ is where `ros2 run` and launch files look for a package's executables
+install(TARGETS laser_node DESTINATION lib/${PROJECT_NAME})
+ament_package()

@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>pan_tilt_bringup</name><version>0.1.0</version>
-  <description>Launch files + config for the STS3250 pan/tilt: home (motors + homing), sliders, oak (camera), tfmini (lidar), all (everything), view (no motors)</description>
+  <description>Launch files + config for the STS3250 pan/tilt: home (motors + homing), sliders, oak (camera), tfmini (lidar), laser (laser on/off), all (everything), view (no motors)</description>
   <maintainer email="maintainer@example.com">Robot maintainer</maintainer>
   <license>LicenseRef-Project-Source</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -18,6 +18,7 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>depthai_ros_driver_v3</exec_depend>
   <exec_depend>tfmini_driver</exec_depend>
+  <exec_depend>laser_driver</exec_depend>
   <exec_depend>xacro</exec_depend><exec_depend>rviz2</exec_depend>
   <export><build_type>ament_cmake</build_type></export>
 </package>

@@ -1,8 +1,8 @@
 # pytorch_vision
 
 Working draft. Dev environment + robot code for the pan/tilt laser tracker: a two-axis
-Feetech STS3250 gimbal with an OAK-D S2 camera and a TFmini Plus lidar on it, eventually
-tracking the tip of an inverted pendulum. Everything runs in one Docker image that builds
+Feetech STS3250 gimbal with an OAK-D S2 camera, a TFmini Plus lidar and a laser on it,
+eventually tracking the tip of an inverted pendulum. Everything runs in one Docker image that builds
 on both the **x86 laptop** and the **Jetson Orin Nano**.
 
 What's in the image:
@@ -27,9 +27,10 @@ docker-compose.yml                how the container runs: GPU, host network, /de
 ros2_ws/                          the ROS 2 workspace (robot + camera packages)
   src/pan_tilt_description/         URDF/meshes of the gimbal, incl. camera + TFmini frames
   src/pan_tilt_hardware/            ros2_control plugin talking to the two STS3250 servos
-  src/pan_tilt_bringup/             ALL launch files + config: home, sliders, oak, tfmini, all, view
+  src/pan_tilt_bringup/             ALL launch files + config: home, sliders, oak, tfmini, laser, all, view
   src/pan_tilt_tools/               Python nodes: homing (startup move to zero) + slider GUI
   src/tfmini_driver/                C++ node reading the TFmini Plus lidar -> /tfmini/range
+  src/laser_driver/                 C++ node switching the laser via a GPIO pin (/laser/enable)
   README.md                         robot details: calibration, commissioning, frames
 models/                           (not in git) model weights, mounted into the container
 ```
@@ -54,7 +55,8 @@ Things worth knowing because they explain most of the weird stuff:
   uses to pass big messages like images between processes.
 - **All of `/dev` is mounted**, but the container may only open what
   `device_cgroup_rules` allows: USB devices (189, the OAK), `ttyACM*` (166, the Waveshare
-  servo board), `ttyUSB*` (188, USB-serial adapters: the TFmini's FTDI cable).
+  servo board), `ttyUSB*` (188, USB-serial adapters: the TFmini's FTDI cable), `gpiochip*`
+  (254, GPIO controllers: the laser's on/off pin).
   The numbers are device *major numbers*, the first of the two numbers `ls -l /dev/...`
   prints for a device; one major covers a whole kind of device. Mounting all of `/dev` means devices plugged in *after* the
   container starts still show up, and the container starts fine with nothing plugged in.
@@ -101,7 +103,7 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
-- `colcon build` builds all five packages into `build/` and `install/` (logs in `log/`).
+- `colcon build` builds all six packages into `build/` and `install/` (logs in `log/`).
 - `--symlink-install` makes the installed Python/launch/URDF/YAML files links back to
   `src/`, so editing those takes effect without rebuilding. C++ changes still need
   `colcon build` again.
@@ -135,10 +137,11 @@ Every launch file lives in `pan_tilt_bringup`:
 
 | What | Command | Notes |
 |---|---|---|
-| **Everything** | `ros2 launch pan_tilt_bringup all.launch.py` | motors + homing + camera + lidar, then the sliders once homing says `READY`. The usual one. `tfmini:=false` without the lidar |
+| **Everything** | `ros2 launch pan_tilt_bringup all.launch.py` | motors + homing + camera + lidar + laser driver, then the sliders once homing says `READY`. The usual one. `tfmini:=false` / `laser:=false` to leave those out (use `laser:=false` on the laptop) |
 | Motors + homing | `ros2 launch pan_tilt_bringup home.launch.py` | opens `/dev/ttyACM0`, holds the current pose, torque on, then smoothly moves both axes to 0 and reports `READY`. Add `show_rviz:=false` on a headless Orin |
 | Slider GUI | `ros2 launch pan_tilt_bringup sliders.launch.py` | needs `home.launch.py` running; start it after `READY` |
 | Camera | `ros2 launch pan_tilt_bringup oak.launch.py` | run next to `home` or `view` so the camera frames attach to the robot |
+| Laser | `ros2 launch pan_tilt_bringup laser.launch.py` | holds the laser off; on only while something keeps publishing `true` on `/laser/enable` (dead-man, 200 ms). Orin only. Circuit, safety, test: `ros2_ws/README.md`, "Laser" |
 | Lidar | `ros2 launch pan_tilt_bringup tfmini.launch.py` | TFmini through its FTDI USB cable -> `/tfmini/range`, ~100 Hz. Wiring and checks: `ros2_ws/README.md`, "TFmini" |
 | Model + fake joint sliders, **no motors** | `ros2 launch pan_tilt_bringup view.launch.py` | safe anytime; for checking the model before powering servos. RViz Fixed Frame = `root` |
 
@@ -290,6 +293,9 @@ root -> base_link -> yaw_link -> pitch_link -> oak_link -+- oak_rgb_optical_fram
 - [x] TFmini lidar driver (`tfmini_driver`, reads only; see `ros2_ws/README.md`)
 - [ ] TFmini at 1000 Hz: raise the sensor's baud rate, then its frame rate (driver needs to
       send commands for that)
+- [ ] Laser pin 32: measure what it does with no program holding it (through a reboot, and with
+      the driver stopped); must stay ~0 V. Until then, kill switch off when the driver isn't up
+- [ ] Laser checkbox in the slider GUI (publishes `/laser/enable` while ticked), for aiming by hand
 - [ ] Orin header UART (pins 8/10): receive pin held low on JetPack 7, so the TFmini uses a
       USB cable for now; recheck after JetPack updates (`ros2_ws/README.md`, "Why not the
       header UART")

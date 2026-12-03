@@ -1,12 +1,14 @@
-"""Everything: motors + homing, camera, lidar, and the slider GUI once homing is READY.
+"""Everything: motors + homing, camera, lidar, laser, and the slider GUI once homing is READY.
 
     ros2 launch pan_tilt_bringup all.launch.py
 
-= home.launch.py (start_sliders:=true) + oak.launch.py + tfmini.launch.py.
-The camera and lidar start in parallel with homing; the sliders only after a successful home.
-Ctrl+C stops all of it. Arguments: show_rviz and sliders (both default true), tfmini
-(default true; false = no lidar driver) and tfmini_port (default: our FTDI USB cable), plus the
-hardware ones from home.launch.py (serial_port, yaw_servo_id, ...), which are passed through.
+= home.launch.py (start_sliders:=true) + oak.launch.py + tfmini.launch.py + laser.launch.py.
+The camera, lidar and laser driver start in parallel with homing; the sliders only after a
+successful home. The laser driver only holds the laser off until something publishes
+/laser/enable. Ctrl+C stops all of it. Arguments: show_rviz and sliders (both default true),
+tfmini (default true; false = no lidar driver), tfmini_port (default: our FTDI USB cable),
+laser (default true; false = no laser driver, e.g. on the laptop, which has no such pin), plus
+the hardware ones from home.launch.py (serial_port, yaw_servo_id, ...), passed through.
 
 Headless (the Orin with no monitor), watching from the laptop with monitor.launch.py:
     ros2 launch pan_tilt_bringup all.launch.py show_rviz:=false sliders:=false
@@ -44,6 +46,8 @@ def generate_launch_description():
                                       description='start the TFmini lidar driver'))
     args.append(DeclareLaunchArgument('tfmini_port', default_value=TFMINI_PORT_DEFAULT,
                                       description='serial port of the TFmini'))
+    args.append(DeclareLaunchArgument('laser', default_value='true',
+                                      description='start the laser on/off driver (GPIO)'))
     home_args = {k: LaunchConfiguration(k) for k in PASS_THROUGH}
     home_args['start_sliders'] = LaunchConfiguration('sliders')
     return LaunchDescription(args + [
@@ -53,4 +57,6 @@ def generate_launch_description():
         IncludeLaunchDescription(launch_file('tfmini.launch.py'),
                                  launch_arguments={'port': LaunchConfiguration('tfmini_port')}.items(),
                                  condition=IfCondition(LaunchConfiguration('tfmini'))),
+        IncludeLaunchDescription(launch_file('laser.launch.py'),
+                                 condition=IfCondition(LaunchConfiguration('laser'))),
     ])
