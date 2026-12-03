@@ -30,45 +30,18 @@ RUN apt-get update && \
         libopencv-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Build depthai-core (C++ API, v3) and install it to /opt/depthai
-#   pin a release tag instead of main once things work, for reproducible builds
-ARG DEPTHAI_CORE_REF=main
-RUN git clone --recursive --branch ${DEPTHAI_CORE_REF} \
-        https://github.com/luxonis/depthai-core.git /tmp/depthai-core \
- && cmake -S /tmp/depthai-core -B /tmp/depthai-core/build -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DBUILD_SHARED_LIBS=ON \
-        -DCMAKE_INSTALL_PREFIX=/opt/depthai \
- && cmake --build /tmp/depthai-core/build --target install \
- && rm -rf /tmp/depthai-core /root/.cache/vcpkg \
- && echo /opt/depthai/lib > /etc/ld.so.conf.d/depthai.conf && ldconfig
-
-# lets find_package(depthai) work without passing -DCMAKE_PREFIX_PATH every time
-ENV CMAKE_PREFIX_PATH=/opt/depthai
-
-# Download YOLOv5
-RUN git clone --depth 1 \
-    https://github.com/ultralytics/yolov5.git \
-    /opt/yolov5
-
-# Install YOLOv5 and additional Python dependencies
-# Respect NVIDIA's existing package version constraints
-RUN python3 -m pip install --no-cache-dir \
-    --constraint /etc/pip/constraint.txt \
-    --requirement /opt/yolov5/requirements.txt \
-    scikit-learn \
-    protobuf \
-    onnx \
-    pycuda \
-    depthai
-
 # ROS 2 Jazzy + what the pan_tilt_ros2 packages need (ros2_control, URDF, RViz, Tk sliders)
+#   + the OAK-D ROS driver (depthai-ros v3)
 #   Jazzy is the ROS release for Ubuntu 24.04, which this NVIDIA image is built on.
 #   Every package here exists for both amd64 (laptop) and arm64 (Orin Nano), so the same
 #   Dockerfile builds natively on each machine; nothing is cross-compiled.
-#   This layer sits after the slow depthai-core and pip layers so adding or changing a ROS
-#   package does not rebuild them.
 #   ros2-apt-source is the official package that adds the ROS apt repository + signing key
+#
+#   DepthAI (the OAK library): ros-jazzy-depthai-ros-v3 brings ros-jazzy-depthai-v3, the C++
+#   DepthAI core built and released for Jazzy, version-matched to the ROS driver. It replaces
+#   the old from-source depthai-core build (/opt/depthai): one C++ DepthAI in the image, used
+#   by both the ROS driver and scripts/stereo_test, so the two can never mix versions.
+#   It installs into /opt/ros/jazzy and is found by find_package(depthai) once ROS is sourced.
 ENV ROS_DISTRO=jazzy
 RUN apt-get update && apt-get install -y --no-install-recommends \
         curl ca-certificates software-properties-common \
@@ -86,19 +59,41 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-${ROS_DISTRO}-robot-state-publisher \
         ros-${ROS_DISTRO}-joint-state-publisher-gui \
         ros-${ROS_DISTRO}-rviz2 \
+        ros-${ROS_DISTRO}-depthai-ros-v3 \
         python3-colcon-common-extensions \
         python3-rosdep \
         python3-tk \
  && rosdep init && rosdep update \
  && rm -rf /var/lib/apt/lists/*
 
-# Fail the build early if the ROS Python packages can't be imported next to NVIDIA's pip
-#   packages, or if Tk is missing for the slider GUI. Runs on whichever architecture is
-#   building the image.
+# Download YOLOv5
+RUN git clone --depth 1 \
+    https://github.com/ultralytics/yolov5.git \
+    /opt/yolov5
+
+# Install YOLOv5 and additional Python dependencies
+# Respect NVIDIA's existing package version constraints
+#   the Python depthai is pinned to the same version as the C++ DepthAI from ROS above,
+#   read from the installed package (e.g. "3.12.1-1noble.2026..." -> "3.12.1"), so Python
+#   scripts and C++/ROS code always talk to the camera with the same library version
+RUN DEPTHAI_VERSION=$(dpkg-query -W -f='${Version}' ros-${ROS_DISTRO}-depthai-v3 | cut -d- -f1) \
+ && echo "pinning Python depthai to ${DEPTHAI_VERSION}" \
+ && python3 -m pip install --no-cache-dir \
+    --constraint /etc/pip/constraint.txt \
+    --requirement /opt/yolov5/requirements.txt \
+    scikit-learn \
+    protobuf \
+    onnx \
+    pycuda \
+    "depthai==${DEPTHAI_VERSION}"
+
+# Fail the build early if the ROS Python packages or depthai can't be imported next to
+#   NVIDIA's pip packages, or if Tk is missing for the slider GUI. Runs on whichever
+#   architecture is building the image.
 #   Kept on ONE line on purpose: VS Code's dev-container tool scans the Dockerfile line by
 #   line, ignores the trailing-backslash continuation, and treats any line starting with
 #   the word "from" as a FROM instruction (a Python "from x import y" line broke it).
-RUN bash -c "source /opt/ros/${ROS_DISTRO}/setup.bash && python3 -c 'import rclpy, tkinter, sensor_msgs.msg, std_msgs.msg, controller_manager_msgs.srv; print(\"ROS Python OK\")'"
+RUN bash -c "source /opt/ros/${ROS_DISTRO}/setup.bash && python3 -c 'import rclpy, tkinter, sensor_msgs.msg, std_msgs.msg, controller_manager_msgs.srv, depthai; print(\"ROS Python OK, depthai\", depthai.__version__)'"
 
 # every new shell gets ROS on its path, plus the robot workspace once it has been built
 RUN echo "source /opt/ros/${ROS_DISTRO}/setup.bash" >> /root/.bashrc \
