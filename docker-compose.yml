@@ -74,6 +74,12 @@ services:
      - 'c 166:* rmw'
       # USB-serial adapters (188): /dev/ttyUSB*, in case the servo bus moves to one
      - 'c 188:* rmw'
+      # Jetson on-chip UARTs (240): /dev/ttyTHS*, the TFmini on the Orin's 40-pin header
+      #  (pins 8/10 = /dev/ttyTHS1). 240 is what `ls -l /dev/ttyTHS1` shows on JetPack 6
+      #  ("240, 1"); the number is assigned by the kernel, so if yours differs, use that one.
+      #  The laptop has no ttyTHS; there 240 is unused or some unrelated device, which this
+      #  line merely lets the container open
+     - 'c 240:* rmw'
 
     # normal webcam: /dev is already mounted above, so only permission is missing; add
     #  - 'c 81:* rmw'   (video4linux devices, /dev/video*) to device_cgroup_rules

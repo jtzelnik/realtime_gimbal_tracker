@@ -1,0 +1,13 @@
+# TFmini Plus lidar driver (tfmini_driver/tfmini_node), loaded by launch/tfmini.launch.py.
+# The serial port is not set here: it's the launch argument `port` (default /dev/ttyTHS1,
+# the Orin's 40-pin header UART on pins 8/10).
+# Write decimals as decimals (12.0, not 12): ROS refuses an integer where it expects a double.
+tfmini:
+  ros__parameters:
+    baud_rate: 115200              # the sensor's factory default
+    frame_id: tfmini_range_frame   # URDF frame on pitch_link; its +x axis is the beam
+    field_of_view: 0.0628          # rad (3.6 deg, datasheet); only used for RViz's cone
+    min_range: 0.1                 # m; the datasheet's 0-10 cm blind zone -> -inf
+    max_range: 12.0                # m; datasheet max at 90% reflectivity (5 m on dark targets)
+    min_strength: 100              # below this the sensor calls its own reading unreliable -> +inf
+    meters_per_count: 0.01         # the sensor reports centimetres (factory default)

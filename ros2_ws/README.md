@@ -1,6 +1,7 @@
 # ros2_ws — pan/tilt robot packages
 
-Working draft. The ROS 2 Jazzy workspace for the two-axis STS3250 gimbal and its OAK-D S2.
+Working draft. The ROS 2 Jazzy workspace for the two-axis STS3250 gimbal, its OAK-D S2 and
+its TFmini Plus lidar.
 How to build and run the container is in the top-level `README.md`; this file is about the
 robot itself: what each package does, calibration, limits, commissioning, frames.
 
@@ -22,25 +23,28 @@ source install/setup.bash
 | `pan_tilt_hardware` | C++ plugin | ros2_control `SystemInterface` for the two STS3250 servos, using Feetech's SMS_STS serial code (vendored in `vendor/feetech/`) |
 | `pan_tilt_bringup` | launch + config | **every launch file** and config, see below |
 | `pan_tilt_tools` | Python nodes | `homing` (smooth startup move to zero, then exits) and `sliders` (Tk window to move yaw/pitch by hand); see its README |
+| `tfmini_driver` | C++ node | reads the TFmini Plus lidar over its serial port, publishes `/tfmini/range`; see "TFmini" below |
 
 Launch files (all in `pan_tilt_bringup/launch/`):
 
 | File | Starts |
 |---|---|
-| `all.launch.py` | `home` + `oak`: everything, sliders once homing is `READY` (`sliders:=false` / `show_rviz:=false` for headless) |
+| `all.launch.py` | `home` + `oak` + `tfmini`: everything, sliders once homing is `READY` (`sliders:=false` / `show_rviz:=false` for headless, `tfmini:=false` without the lidar) |
 | `home.launch.py` | robot_state_publisher, ros2_control (the servo plugin), both controllers, homing, RViz (`show_rviz`) |
 | `sliders.launch.py` | the slider GUI |
 | `oak.launch.py` | camera driver + the `oak_link -> oak` mount transform |
+| `tfmini.launch.py` | lidar driver (`port:=...` if it's not on `/dev/ttyTHS1`) |
 | `view.launch.py` | no motors: model, fake joint sliders (joint_state_publisher_gui), RViz |
 | `monitor.launch.py` | for another machine: RViz (`monitor.rviz`, compressed images) + sliders, nothing else |
 
 Config (`pan_tilt_bringup/config/`): `controllers.yaml` (controller manager + both
-controllers), `homing.yaml` (homing speeds, tolerances, limits), `oak.yaml` (camera).
+controllers), `homing.yaml` (homing speeds, tolerances, limits), `oak.yaml` (camera),
+`tfmini.yaml` (lidar).
 
 How `all.launch.py` sequences things: the homing node **exits** when it's done (0 =
 `READY`, 1 = `FAULT`). `home.launch.py` watches for that exit and starts the sliders only on
-a 0; on a fault it prints why and leaves the sliders off. The camera starts right away, in
-parallel with homing.
+a 0; on a fault it prints why and leaves the sliders off. The camera and lidar start right
+away, in parallel with homing.
 
 Joints: `yaw_joint` (pan, `base_link -> yaw_link`) and `pitch_joint` (tilt,
 `yaw_link -> pitch_link`). Everything that talks to the controller uses the order
@@ -156,10 +160,119 @@ When `oak.launch.py` runs, the camera's calibrated frames hang off `oak_link` to
 `oak_mount_tf`), see the camera section in the top-level README. `oak_rgb_optical_frame`
 (CAD) and the driver's `oak_rgb_camera_optical_frame` (calibration) currently agree to
 0 mm / 0 deg — but both start from the same CAD numbers, so a real-world check is still on
-the to-do list. Same for the TFmini frame (no TFmini driver yet).
+the to-do list. Same for `tfmini_range_frame`, which the lidar readings use.
 
 In RViz: Fixed Frame = `root`; for the TF display set Marker Scale ~0.05, otherwise the
 axes are bigger than the robot.
+
+---
+
+## TFmini (lidar)
+
+Benewake **TFmini Plus**: a single-point time-of-flight rangefinder on `pitch_link`. It
+measures one distance along its beam, 3.6 deg wide, 0.1–12 m (about 5 m on dark targets),
+100 readings per second by default. Per the CAD it looks the same way as the camera:
+`tfmini_range_frame`'s +x axis (the beam, by ROS convention for range sensors) is parallel
+to the camera's optical axis, about 2 cm above it.
+
+Driver: `tfmini_driver`, a small C++ node (`tfmini_node`). `tfmini.launch.py` starts it as
+node `tfmini` with `config/tfmini.yaml`; `all.launch.py` includes it. The driver only
+**reads**: it never sends anything to the sensor, so it can't change the sensor's settings.
+
+### Wiring (Orin 40-pin header)
+
+The sensor ships in UART (serial) mode at 115200 baud. Its signals are 3.3 V like the Orin's
+header, so the wires go straight on, no level shifter:
+
+| TFmini wire | What it is | Orin header pin |
+|---|---|---|
+| red | +5 V supply | 2 or 4 |
+| black | ground | 6 |
+| white | sensor **RX** (the sensor receives) | 8 (UART1 TX, the Orin sends) |
+| blue or green | sensor **TX** (the sensor sends) | 10 (UART1 RX, the Orin receives) |
+
+TX goes to RX in both directions; wiring like-to-like gives silence. Power off while
+plugging, and count pins from the pin-1 marking on the board itself rather than from a
+picture (diagrams online are sometimes drawn rotated): a wire slipped onto a 5 V pin can
+damage the Orin's 3.3 V pins.
+
+On JetPack 6, pins 8/10 are **`/dev/ttyTHS1`** (on JetPack 5 the same pins were
+`ttyTHS0`). The container may open it because of the `c 240:* rmw` line in
+`docker-compose.yml` (240 = the device's major number, see the top-level README).
+
+### First check, without ROS (on the Orin host)
+
+```bash
+ls -l /dev/ttyTHS1
+sudo stty -F /dev/ttyTHS1 115200 raw -echo
+sudo timeout 1 cat /dev/ttyTHS1 | od -A n -t x1 | head -4
+```
+
+- `ls -l` should show `crw-rw---- 1 root dialout 240, 1 ...`. `c` = character device,
+  `dialout` = an ordinary serial port nobody uses as a console (`tty` there would mean a
+  login console is on it), `240, 1` = major and minor number.
+- `stty` sets the port: `-F` names the device, `115200` the speed, `raw` passes bytes
+  through untouched, `-echo` stops Linux from sending every received byte back out of TX,
+  into the sensor. Nothing to undo: the driver sets its own settings when it opens the port.
+- `cat` reads the raw bytes for 1 s (`timeout 1`); `od -A n -t x1` prints them as hex
+  (no address column, one byte at a time); `head -4` keeps 4 lines.
+- Expect `59 59` repeating every 9 bytes, e.g. `59 59 4b 00 a2 0b 60 09 ..`. Nothing at all =
+  no data arriving (wiring, power: a powered TFmini shows a faint red glow in its lens).
+  Bytes but never `59 59` = wrong speed.
+
+### In ROS
+
+```bash
+ros2 launch pan_tilt_bringup tfmini.launch.py   # alone; or all.launch.py
+ros2 topic hz /tfmini/range                     # expect ~100
+ros2 topic echo /tfmini/range --field range     # metres; hold a hand in front of it
+```
+
+The driver logs `opened /dev/ttyTHS1 at 115200 baud`, then `receiving data: distance ...,
+strength ..., sensor at ... degC` on the first good reading. If the port is open but nothing
+valid arrives it says so every 5 s, with the wiring to check.
+
+`/tfmini/range` is a `sensor_msgs/Range`, published **Best Effort** (late readings are
+dropped, not resent), in `tfmini_range_frame`. RViz: the `TFmini` display (a green cone along
+the beam) is in both `pan_tilt.rviz` and `monitor.rviz`; any new Range display must be set
+to Reliability Best Effort, or it gets no data.
+
+What `range` means (REP 117, the ROS convention; `ros2 topic echo` prints `.inf` / `.nan`):
+
+| value | meaning |
+|---|---|
+| a number | valid reading, metres |
+| `inf` | nothing usable: return weaker than `min_strength`, or farther than `max_range` |
+| `-inf` | closer than `min_range` (the sensor's 0–10 cm blind zone) |
+| `nan` | invalid: the sensor saturated (strength 65535, return too strong to measure, e.g. a very reflective surface) |
+
+Anything consuming the topic (the tracker) has to skip `inf`/`nan`, not do math with them.
+
+Timestamps are when the reading's last byte arrived on the Orin (the 9 bytes take ~0.8 ms at
+115200). The sensor's own internal delay isn't in there; measure it later against the camera.
+
+Settings (`config/tfmini.yaml`): `baud_rate`, `frame_id`, `field_of_view`, `min_range`,
+`max_range`, `min_strength`, `meters_per_count`. The port is the launch argument `port`
+(`tfmini_port` in `all.launch.py`).
+
+### Problems
+
+| Symptom | Cause / fix |
+|---|---|
+| `cannot open /dev/ttyTHS1: No such file or directory` | not on the Orin, or another JetPack: `ls /dev/ttyTHS*` on the host |
+| `cannot open /dev/ttyTHS1: Operation not permitted` | the container isn't allowed that device: the `c 240:* rmw` rule is missing or the container wasn't recreated after adding it; also check the major number with `ls -l` |
+| `cannot open ...: Permission denied` (outside the container) | your user isn't in `dialout`; doesn't apply in the container, which runs as root |
+| `no valid data ... checksum errors: 0` | no bytes at all: TX/RX swapped, no power, or pins 8/10 not set to UART. Only then: `sudo /opt/nvidia/jetson-io/jetson-io.py` -> Configure 40-pin header |
+| `no valid data ... checksum errors: <rising>` | bytes arrive but don't make frames: wrong `baud_rate` |
+| readings fine, cone not visible in RViz | the frame needs the robot's TF: run with `home`/`view`/`all`; Fixed Frame `root` |
+
+### Later
+
+- **1000 readings/s.** The sensor can do it, but it has to be told (a command, then a
+  "save settings" command), and at 115200 baud 1000 frames/s use ~78% of the line, so raise
+  the baud rate first. The driver doesn't send commands yet.
+- Check the mount against reality: the laser dot, the camera and the TFmini all see the same
+  point, which gives the TFmini's real position and aim.
 
 ---
 

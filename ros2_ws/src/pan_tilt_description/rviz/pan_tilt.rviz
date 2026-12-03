@@ -108,6 +108,20 @@ Visualization Manager:
         {}
       Update Interval: 0
       Value: false
+    - Alpha: 0.5
+      Buffer Length: 1
+      Class: rviz_default_plugins/Range
+      Color: 0; 255; 0
+      Enabled: true
+      Name: TFmini
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Value: /tfmini/range
+      Value: true
     - Class: rviz_default_plugins/Image
       Enabled: true
       Max Value: 3000
