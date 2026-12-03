@@ -92,15 +92,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && rosdep init && rosdep update \
  && rm -rf /var/lib/apt/lists/*
 
-# Fail the build early if ROS Python can't load next to NVIDIA's pip packages
-#   (e.g. a NumPy version mismatch with ROS's compiled message code), or if Tk is missing
-#   for the slider GUI. Runs on whichever architecture is building the image.
-RUN bash -c "source /opt/ros/${ROS_DISTRO}/setup.bash && python3 -c '\
-import rclpy, tkinter; \
-from sensor_msgs.msg import JointState; \
-from std_msgs.msg import Float64MultiArray; \
-from controller_manager_msgs.srv import ListControllers; \
-print(\"ROS Python OK\")'"
+# Fail the build early if the ROS Python packages can't be imported next to NVIDIA's pip
+#   packages, or if Tk is missing for the slider GUI. Runs on whichever architecture is
+#   building the image.
+#   Kept on ONE line on purpose: VS Code's dev-container tool scans the Dockerfile line by
+#   line, ignores the trailing-backslash continuation, and treats any line starting with
+#   the word "from" as a FROM instruction (a Python "from x import y" line broke it).
+RUN bash -c "source /opt/ros/${ROS_DISTRO}/setup.bash && python3 -c 'import rclpy, tkinter, sensor_msgs.msg, std_msgs.msg, controller_manager_msgs.srv; print(\"ROS Python OK\")'"
 
 # every new shell gets ROS on its path, plus the robot workspace once it has been built
 RUN echo "source /opt/ros/${ROS_DISTRO}/setup.bash" >> /root/.bashrc \
