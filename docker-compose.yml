@@ -36,6 +36,9 @@ services:
     environment:
       # nodes only see each other with the same domain id; use the same one on both machines
       - ROS_DOMAIN_ID=0
+      # which X display GUI programs (RViz, the slider window, cv::imshow) draw on:
+      # the host's value, or :0 if the host has none set (e.g. started over ssh)
+      - DISPLAY=${DISPLAY:-:0}
 
     #  stdin_opn: and tty: allow for convinient use of the Bash shell specified by CMD
     # Keeps standard terminal open
@@ -55,6 +58,8 @@ services:
       #  and the container still starts when the servos are unplugged. What the container
       #  may actually open is limited by the device_cgroup_rules below
      - /dev:/dev
+      # the X server's socket folder, so GUI programs can reach your desktop's display
+     - /tmp/.X11-unix:/tmp/.X11-unix
 
     device_cgroup_rules:
       #permits access to USB character devices (189), including devices that reconnect with a new divice number

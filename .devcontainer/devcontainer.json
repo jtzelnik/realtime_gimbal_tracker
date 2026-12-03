@@ -3,9 +3,20 @@
   "dockerComposeFile": "../docker-compose.yml",
   "service": "hello_world",
   "workspaceFolder": "/app",
+
+  // Runs on the HOST (not in the container) every time VS Code starts the container.
+  // Lets root processes (the container runs as root) open windows on your desktop.
+  // "|| true": on a machine with no desktop (headless Orin) xhost fails; ignore that
+  // instead of refusing to start the container.
+  "initializeCommand": "xhost +si:localuser:root || true",
+
   "customizations": {
     "vscode": {
-      "extensions": ["ms-python.python", "ms-vscode.cpptools", "ms-vscode.cmake-tools"]
+      "extensions": ["ms-python.python", "ms-vscode.cpptools", "ms-vscode.cmake-tools"],
+      "settings": {
+        // don't auto-configure CMake projects (the "Select a Kit" prompt); build in the terminal
+        "cmake.configureOnOpen": false
+      }
     }
   }
 }
