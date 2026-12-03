@@ -54,7 +54,7 @@ Things worth knowing because they explain most of the weird stuff:
   uses to pass big messages like images between processes.
 - **All of `/dev` is mounted**, but the container may only open what
   `device_cgroup_rules` allows: USB devices (189, the OAK), `ttyACM*` (166, the Waveshare
-  servo board), `ttyUSB*` (188), `ttyTHS*` (240, the Orin's built-in UARTs: the TFmini).
+  servo board), `ttyUSB*` (188, USB-serial adapters: the TFmini's FTDI cable).
   The numbers are device *major numbers*, the first of the two numbers `ls -l /dev/...`
   prints for a device; one major covers a whole kind of device. Mounting all of `/dev` means devices plugged in *after* the
   container starts still show up, and the container starts fine with nothing plugged in.
@@ -139,7 +139,7 @@ Every launch file lives in `pan_tilt_bringup`:
 | Motors + homing | `ros2 launch pan_tilt_bringup home.launch.py` | opens `/dev/ttyACM0`, holds the current pose, torque on, then smoothly moves both axes to 0 and reports `READY`. Add `show_rviz:=false` on a headless Orin |
 | Slider GUI | `ros2 launch pan_tilt_bringup sliders.launch.py` | needs `home.launch.py` running; start it after `READY` |
 | Camera | `ros2 launch pan_tilt_bringup oak.launch.py` | run next to `home` or `view` so the camera frames attach to the robot |
-| Lidar | `ros2 launch pan_tilt_bringup tfmini.launch.py` | TFmini on the Orin's header UART (`/dev/ttyTHS1`) -> `/tfmini/range`, ~100 Hz. Wiring and checks: `ros2_ws/README.md`, "TFmini" |
+| Lidar | `ros2 launch pan_tilt_bringup tfmini.launch.py` | TFmini through its FTDI USB cable -> `/tfmini/range`, ~100 Hz. Wiring and checks: `ros2_ws/README.md`, "TFmini" |
 | Model + fake joint sliders, **no motors** | `ros2 launch pan_tilt_bringup view.launch.py` | safe anytime; for checking the model before powering servos. RViz Fixed Frame = `root` |
 
 Arguments go on the end as `name:=value`, e.g. `ros2 launch pan_tilt_bringup all.launch.py
@@ -255,7 +255,7 @@ root -> base_link -> yaw_link -> pitch_link -> oak_link -+- oak_rgb_optical_fram
 | TF: "two or more unconnected trees" between robot and `oak_*` frames | `oak_mount_tf` not running — start the camera with `oak.launch.py`, not the bare driver |
 | `colcon build` fails only on the Python packages | newer setuptools vs `--symlink-install`; build without the flag |
 | CMake: `Could not find ... "depthai"` | it's `find_package(depthai_v3 ...)` (see above) |
-| TFmini: `cannot open /dev/ttyTHS1: Operation not permitted` | the container isn't allowed the device: needs `c 240:* rmw` in compose (check the major with `ls -l /dev/ttyTHS1` on the Orin), then recreate the container |
+| TFmini: `cannot open /dev/serial/by-id/...: No such file or directory` | cable unplugged, or a different cable: `ls -l /dev/serial/by-id/` on the host and pass the right name as `port:=...` (more in `ros2_ws/README.md`, "TFmini") |
 | `CMake Deprecation Warning ... CMake < 3.10` | harmless (fixed in our packages; can still come from others) |
 | RViz: `Stereo is NOT SUPPORTED` | about 3D-glasses rendering, not the stereo camera. Harmless |
 | driver: `For RVC4 devices we currently support COPY method` | about Luxonis' newer camera platform; the S2 is RVC2. Harmless |
@@ -290,6 +290,9 @@ root -> base_link -> yaw_link -> pitch_link -> oak_link -+- oak_rgb_optical_fram
 - [x] TFmini lidar driver (`tfmini_driver`, reads only; see `ros2_ws/README.md`)
 - [ ] TFmini at 1000 Hz: raise the sensor's baud rate, then its frame rate (driver needs to
       send commands for that)
+- [ ] Orin header UART (pins 8/10): receive pin held low on JetPack 7, so the TFmini uses a
+      USB cable for now; recheck after JetPack updates (`ros2_ws/README.md`, "Why not the
+      header UART")
 - [ ] Pin versions for reproducible builds (ros-apt-source, YOLOv5 commit)
 - [ ] Rename the compose service `hello_world` to something meaningful (update
       `devcontainer.json` `"service"` too)

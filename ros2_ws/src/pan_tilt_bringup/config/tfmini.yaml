@@ -1,6 +1,6 @@
 # TFmini Plus lidar driver (tfmini_driver/tfmini_node), loaded by launch/tfmini.launch.py.
-# The serial port is not set here: it's the launch argument `port` (default /dev/ttyTHS1,
-# the Orin's 40-pin header UART on pins 8/10).
+# The serial port is not set here: it's the launch argument `port` (default: our FTDI USB
+# cable under /dev/serial/by-id/, see tfmini.launch.py).
 # Write decimals as decimals (12.0, not 12): ROS refuses an integer where it expects a double.
 tfmini:
   ros__parameters:

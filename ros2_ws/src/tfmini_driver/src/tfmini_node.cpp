@@ -42,7 +42,7 @@ int64_t steady_ns() {
 class TfminiNode : public rclcpp::Node {
 public:
   TfminiNode() : Node("tfmini") {
-    path_ = declare_parameter<std::string>("port", "/dev/ttyTHS1");
+    path_ = declare_parameter<std::string>("port", "/dev/ttyUSB0");
     baud_ = declare_parameter<int>("baud_rate", 115200);
     meters_per_count_ = declare_parameter<double>("meters_per_count", 0.01);
     min_strength_ = declare_parameter<int>("min_strength", 100);
@@ -100,7 +100,8 @@ private:
   void open_port() {
     std::string error;
     if (serial_.open(path_, baud_, error)) {
-      RCLCPP_INFO(get_logger(), "opened %s at %d baud, waiting for data", path_.c_str(), baud_);
+      RCLCPP_INFO(get_logger(), "opened %s at %d baud%s, waiting for data", path_.c_str(), baud_,
+                  serial_.low_latency() ? " (USB low-latency mode on)" : "");
       opened_ns_ = steady_ns();
       port_open_ = true;
       return;
@@ -147,8 +148,9 @@ private:
     if (frames_ == 0) {
       RCLCPP_WARN(get_logger(),
                   "no valid data from %s after %.0f s (checksum errors: %llu). Check the wiring "
-                  "(Orin header: sensor TX, blue or green wire -> pin 10; sensor RX, white -> "
-                  "pin 8; red -> 5 V; black -> GND) and that baud_rate %d matches the sensor",
+                  "(sensor TX, green wire -> adapter RXD; sensor RX, white -> adapter TXD; "
+                  "red -> 5 V; black -> GND; adapter switch on 3.3 V) and that baud_rate %d "
+                  "matches the sensor",
                   path_.c_str(), quiet_s,
                   static_cast<unsigned long long>(checksum_errors_.load()), baud_);
     } else {

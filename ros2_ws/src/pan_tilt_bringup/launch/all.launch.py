@@ -5,7 +5,7 @@
 = home.launch.py (start_sliders:=true) + oak.launch.py + tfmini.launch.py.
 The camera and lidar start in parallel with homing; the sliders only after a successful home.
 Ctrl+C stops all of it. Arguments: show_rviz and sliders (both default true), tfmini
-(default true; false = no lidar driver) and tfmini_port (default /dev/ttyTHS1), plus the
+(default true; false = no lidar driver) and tfmini_port (default: our FTDI USB cable), plus the
 hardware ones from home.launch.py (serial_port, yaw_servo_id, ...), which are passed through.
 
 Headless (the Orin with no monitor), watching from the laptop with monitor.launch.py:
@@ -30,8 +30,8 @@ PASS_THROUGH = {
 # not passed through under the same name: becomes home.launch.py's start_sliders
 SLIDERS_DEFAULT = 'true'
 # the lidar's port is called tfmini_port here (serial_port is the servo bus); it becomes
-# tfmini.launch.py's port
-TFMINI_PORT_DEFAULT = '/dev/ttyTHS1'
+# tfmini.launch.py's port. Default: the FTDI USB cable by its permanent name (tfmini.launch.py)
+TFMINI_PORT_DEFAULT = '/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG03FR7Q-if00-port0'
 
 
 def generate_launch_description():

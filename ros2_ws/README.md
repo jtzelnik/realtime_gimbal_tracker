@@ -33,7 +33,7 @@ Launch files (all in `pan_tilt_bringup/launch/`):
 | `home.launch.py` | robot_state_publisher, ros2_control (the servo plugin), both controllers, homing, RViz (`show_rviz`) |
 | `sliders.launch.py` | the slider GUI |
 | `oak.launch.py` | camera driver + the `oak_link -> oak` mount transform |
-| `tfmini.launch.py` | lidar driver (`port:=...` if it's not on `/dev/ttyTHS1`) |
+| `tfmini.launch.py` | lidar driver, on the FTDI USB cable (`port:=...` for another port) |
 | `view.launch.py` | no motors: model, fake joint sliders (joint_state_publisher_gui), RViz |
 | `monitor.launch.py` | for another machine: RViz (`monitor.rviz`, compressed images) + sliders, nothing else |
 
@@ -179,46 +179,68 @@ Driver: `tfmini_driver`, a small C++ node (`tfmini_node`). `tfmini.launch.py` st
 node `tfmini` with `config/tfmini.yaml`; `all.launch.py` includes it. The driver only
 **reads**: it never sends anything to the sensor, so it can't change the sensor's settings.
 
-### Wiring (Orin 40-pin header)
+### Wiring (USB cable)
 
-The sensor ships in UART (serial) mode at 115200 baud. Its signals are 3.3 V like the Orin's
-header, so the wires go straight on, no level shifter:
+The sensor talks UART (serial) at 115200 baud with 3.3 V signals. It's connected through a
+**Waveshare "Industrial USB TO TTL (C)" cable** (FTDI FT232RNL chip) plugged into one of the
+Orin's USB ports, not through the Orin's own header UART (see "Why not the header UART"
+below).
 
-| TFmini wire | What it is | Orin header pin |
+- **Set the cable's switch to 3.3 V** before connecting anything. At 5 V it would drive 5 V
+  into the sensor's input.
+- The cable's VCC wire follows that switch, so at 3.3 V it can't power the sensor (it needs
+  5 V). The sensor is powered from the Orin header instead; leave the cable's VCC, RTS and
+  CTS wires unconnected.
+- Both the sensor's and the cable's wires end in female plugs: join them with male-to-male
+  jumpers.
+- No extra ground wire is needed: the USB cable already joins the cable's ground to the
+  Orin's.
+
+| TFmini wire | What it is | Goes to |
 |---|---|---|
-| red | +5 V supply | 2 or 4 |
-| black | ground | 6 |
-| white | sensor **RX** (the sensor receives) | 8 (UART1 TX, the Orin sends) |
-| blue or green | sensor **TX** (the sensor sends) | 10 (UART1 RX, the Orin receives) |
+| red | +5 V supply | Orin header pin 2 (or 4) |
+| black | ground | Orin header pin 6 |
+| white | sensor **RX** (the sensor receives) | cable **TXD** |
+| green | sensor **TX** (the sensor sends) | cable **RXD** |
 
-TX goes to RX in both directions; wiring like-to-like gives silence. Power off while
-plugging, and count pins from the pin-1 marking on the board itself rather than from a
-picture (diagrams online are sometimes drawn rotated): a wire slipped onto a 5 V pin can
-damage the Orin's 3.3 V pins.
+TX goes to RX in both directions; wiring like-to-like gives silence. Power the Orin off
+while moving wires on its header, and count pins from the pin-1 marking on the board itself
+(a wire slipped onto a 5 V pin can damage the Orin).
 
-On JetPack 6, pins 8/10 are **`/dev/ttyTHS1`** (on JetPack 5 the same pins were
-`ttyTHS0`). The container may open it because of the `c 240:* rmw` line in
-`docker-compose.yml` (240 = the device's major number, see the top-level README).
+The cable shows up as `/dev/ttyUSB0` (the number depends on plug-in order), and always as
+`/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG03FR7Q-if00-port0`. That name is a link udev
+keeps pointing at the right `ttyUSB` number. `BG03FR7Q` is this cable's serial number, so a
+different cable has a different name: list them with `ls -l /dev/serial/by-id/` and pass it
+as `port:=...` (or change the default in `tfmini.launch.py` and `all.launch.py`). The
+container may open it because of the `c 188:* rmw` rule (188 = USB-serial devices).
+
+The driver asks the FTDI chip for its minimum receive latency when it opens the port. By
+default FTDI chips collect incoming bytes for up to 16 ms before passing them on, which
+would add up to 16 ms of delay and jitter to every reading; low-latency mode makes that 1 ms.
+The driver says `(USB low-latency mode on)` when it worked. Check from the Orin host while
+it runs: `cat /sys/bus/usb-serial/devices/ttyUSB0/latency_timer` prints `1` (default `16`).
 
 ### First check, without ROS (on the Orin host)
 
 ```bash
-ls -l /dev/ttyTHS1
-sudo stty -F /dev/ttyTHS1 115200 raw -echo
-sudo timeout 1 cat /dev/ttyTHS1 | od -A n -t x1 | head -4
+ls -l /dev/serial/by-id/
+sudo stty -F /dev/ttyUSB0 115200 raw -echo
+sudo timeout 1 cat /dev/ttyUSB0 | od -A n -t x1 | head -4
 ```
 
-- `ls -l` should show `crw-rw---- 1 root dialout 240, 1 ...`. `c` = character device,
-  `dialout` = an ordinary serial port nobody uses as a console (`tty` there would mean a
-  login console is on it), `240, 1` = major and minor number.
+- `ls -l /dev/serial/by-id/` lists the permanent names of the USB serial devices and which
+  `ttyUSB`/`ttyACM` each points to. Expect the FTDI line `... -> ../../ttyUSB0` (the
+  servo board is the `usb-1a86_USB_Single_Serial_...` one, `-> ../../ttyACM0`).
 - `stty` sets the port: `-F` names the device, `115200` the speed, `raw` passes bytes
   through untouched, `-echo` stops Linux from sending every received byte back out of TX,
   into the sensor. Nothing to undo: the driver sets its own settings when it opens the port.
 - `cat` reads the raw bytes for 1 s (`timeout 1`); `od -A n -t x1` prints them as hex
   (no address column, one byte at a time); `head -4` keeps 4 lines.
-- Expect `59 59` repeating every 9 bytes, e.g. `59 59 4b 00 a2 0b 60 09 ..`. Nothing at all =
-  no data arriving (wiring, power: a powered TFmini shows a faint red glow in its lens).
-  Bytes but never `59 59` = wrong speed.
+- Expect `59 59` repeating every 9 bytes. A real first reading:
+  `59 59 d3 00 a7 16 08 0a 54` = header, 0x00d3 = 211 cm, strength 0x16a7 = 5799, chip
+  temperature 0x0a08 / 8 - 256 = 65 degC, checksum 0x54 (low byte of the sum of the first 8).
+  Nothing at all = no data arriving (wiring, power: a powered TFmini shows a faint red glow in
+  its lens). Bytes but never `59 59` = wrong speed, or the cable's switch on 5 V.
 
 ### In ROS
 
@@ -228,8 +250,9 @@ ros2 topic hz /tfmini/range                     # expect ~100
 ros2 topic echo /tfmini/range --field range     # metres; hold a hand in front of it
 ```
 
-The driver logs `opened /dev/ttyTHS1 at 115200 baud`, then `receiving data: distance ...,
-strength ..., sensor at ... degC` on the first good reading. If the port is open but nothing
+The driver logs `opened /dev/serial/by-id/... at 115200 baud (USB low-latency mode on)`,
+then `receiving data: distance ..., strength ..., sensor at ... degC` on the first good
+reading. If the port is open but nothing
 valid arrives it says so every 5 s, with the wiring to check.
 
 `/tfmini/range` is a `sensor_msgs/Range`, published **Best Effort** (late readings are
@@ -248,8 +271,9 @@ What `range` means (REP 117, the ROS convention; `ros2 topic echo` prints `.inf`
 
 Anything consuming the topic (the tracker) has to skip `inf`/`nan`, not do math with them.
 
-Timestamps are when the reading's last byte arrived on the Orin (the 9 bytes take ~0.8 ms at
-115200). The sensor's own internal delay isn't in there; measure it later against the camera.
+Timestamps are when the reading's last byte arrived on the Orin: the 9 bytes take ~0.8 ms
+at 115200, plus up to ~1 ms in the USB cable (low-latency mode). The sensor's own internal
+delay isn't in there; measure it later against the camera.
 
 Settings (`config/tfmini.yaml`): `baud_rate`, `frame_id`, `field_of_view`, `min_range`,
 `max_range`, `min_strength`, `meters_per_count`. The port is the launch argument `port`
@@ -259,12 +283,42 @@ Settings (`config/tfmini.yaml`): `baud_rate`, `frame_id`, `field_of_view`, `min_
 
 | Symptom | Cause / fix |
 |---|---|
-| `cannot open /dev/ttyTHS1: No such file or directory` | not on the Orin, or another JetPack: `ls /dev/ttyTHS*` on the host |
-| `cannot open /dev/ttyTHS1: Operation not permitted` | the container isn't allowed that device: the `c 240:* rmw` rule is missing or the container wasn't recreated after adding it; also check the major number with `ls -l` |
+| `cannot open /dev/serial/by-id/...: No such file or directory` | cable unplugged, or a different cable (other serial number): `ls -l /dev/serial/by-id/` and pass the right name as `port:=...` |
+| `cannot open ...: Operation not permitted` | the container isn't allowed the device: the `c 188:* rmw` rule is missing, or the container wasn't recreated after adding it |
 | `cannot open ...: Permission denied` (outside the container) | your user isn't in `dialout`; doesn't apply in the container, which runs as root |
-| `no valid data ... checksum errors: 0` | no bytes at all: TX/RX swapped, no power, or pins 8/10 not set to UART. Only then: `sudo /opt/nvidia/jetson-io/jetson-io.py` -> Configure 40-pin header |
-| `no valid data ... checksum errors: <rising>` | bytes arrive but don't make frames: wrong `baud_rate` |
+| `/dev/ttyUSB0` appears, then vanishes a second later | Ubuntu's braille-display service `brltty` grabbed the adapter (known with some USB-serial chips); `sudo apt remove brltty` on the host |
+| no `(USB low-latency mode on)` in the log | the adapter refused the request: readings still work, with up to 16 ms extra delay on FTDI |
+| `no valid data ... checksum errors: 0` | no bytes at all: white/green swapped on TXD/RXD, or no power (red/black) |
+| `no valid data ... checksum errors: <rising>` | bytes arrive but don't make frames: wrong `baud_rate`, or the cable's switch on 5 V |
 | readings fine, cone not visible in RViz | the frame needs the robot's TF: run with `home`/`view`/`all`; Fixed Frame `root` |
+
+### Why not the header UART
+
+The first plan was the Orin's 40-pin header UART (pins 8 TX / 10 RX = `/dev/ttyTHS1`). On our
+Orin (JetPack 7, L4T R39.2.1) its receive pin doesn't work:
+
+- Pin 10 sits at **0.15 V with nothing attached**, and drags the sensor's TX (3.15 V on its
+  own) down to **~1.5 V** when connected. That's between a clear 0 and a clear 1, so the
+  received bytes come out garbled (mostly `00`, `59` arriving as `49`/`51`/`19`).
+- The chip's own settings for the pin are correct: `function=uarta`, input only
+  (`tristate=1`), pull-up, input enabled
+  (`sudo grep -A 14 uart1_rx /sys/kernel/debug/pinctrl/2430000.pinmux/pinconf-groups`).
+  So the problem sits between the chip and the header pin: on NVIDIA's devkit carrier these
+  pins pass through a 1.8 V <-> 3.3 V level shifter (the chip runs at 1.8 V, the header at
+  3.3 V), and NVIDIA's forums have open reports of the header UART not working on JetPack 7
+  (R39.2). No Linux setting fixes it; the suggested route
+  (reflashing the pinmux from another computer) is unconfirmed.
+- The sensor isn't the problem: it reads perfectly through the USB cable.
+- Two smaller findings from the same session: the port's device number on this kernel is
+  236 (`ls -l /dev/ttyTHS1` -> `236, 1`), not the 240 other boards show; and I²C bus 7
+  (header pins 3/5) already has other devices on it on our board (`0x08`, `0x21`, `0x3b`,
+  `0x3c`: something on the carrier or case). Pin 8 idles at 3.3 V, but whether it actually
+  transmits was never tested.
+
+If a JetPack update fixes the header: wiring as in the table above but white -> pin 8, green
+-> pin 10; add `- 'c 236:* rmw'` (with whatever `ls -l /dev/ttyTHS1` shows) to
+`device_cgroup_rules` in `docker-compose.yml`, recreate the container, and launch with
+`port:=/dev/ttyTHS1`.
 
 ### Later
 

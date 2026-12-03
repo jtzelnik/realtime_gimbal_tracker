@@ -1,6 +1,8 @@
 #include "tfmini_driver/serial_port.hpp"
 
 #include <fcntl.h>
+#include <linux/serial.h>
+#include <sys/ioctl.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -64,6 +66,17 @@ bool SerialPort::open(const std::string &path, int baud, std::string &error) {
     return false;
   }
   tcflush(fd, TCIFLUSH);  // drop whatever arrived before we were listening
+
+  // USB-serial adapters collect received bytes before passing them to Linux: an FTDI chip
+  // waits up to 16 ms by default, which would add up to 16 ms of delay and jitter to every
+  // reading. ASYNC_LOW_LATENCY asks the driver for its minimum (1 ms on FTDI). Ports that
+  // don't support the request refuse it; that's fine, so failures are ignored here.
+  low_latency_ = false;
+  serial_struct ss{};
+  if (ioctl(fd, TIOCGSERIAL, &ss) == 0) {
+    ss.flags |= ASYNC_LOW_LATENCY;
+    low_latency_ = ioctl(fd, TIOCSSERIAL, &ss) == 0;
+  }
   fd_ = fd;
   return true;
 }
