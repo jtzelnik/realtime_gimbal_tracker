@@ -27,9 +27,8 @@ docker-compose.yml                how the container runs: GPU, host network, /de
 ros2_ws/                          the ROS 2 workspace (robot + camera packages)
   src/pan_tilt_description/         URDF/meshes of the gimbal, incl. camera + TFmini frames
   src/pan_tilt_hardware/            ros2_control plugin talking to the two STS3250 servos
-  src/pan_tilt_bringup/             launch files + config: robot, hardware, camera
-  src/pan_tilt_startup/             homing: moves both axes smoothly to zero at startup
-  src/pan_tilt_teleop/              Tk slider GUI to move the axes by hand
+  src/pan_tilt_bringup/             ALL launch files + config: home, sliders, oak, all, view
+  src/pan_tilt_tools/               Python nodes: homing (startup move to zero) + slider GUI
   README.md                         robot details: calibration, commissioning, frames
 models/                           (not in git) model weights, mounted into the container
 ```
@@ -99,7 +98,7 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
-- `colcon build` builds all five packages into `build/` and `install/` (logs in `log/`).
+- `colcon build` builds all four packages into `build/` and `install/` (logs in `log/`).
 - `--symlink-install` makes the installed Python/launch/URDF/YAML files links back to
   `src/`, so editing those takes effect without rebuilding. C++ changes still need
   `colcon build` again.
@@ -129,13 +128,20 @@ You'll need to run `xhost +si:localuser:root` on the host yourself for GUI windo
 All inside the container. Each `ros2 launch` keeps running in its terminal; Ctrl+C stops
 everything it started. Use the **+** in VS Code's terminal panel for more terminals.
 
+Every launch file lives in `pan_tilt_bringup`:
+
 | What | Command | Notes |
 |---|---|---|
-| Model + fake joint sliders, **no motors** | `ros2 launch pan_tilt_bringup view.launch.py` | Safe anytime. RViz Fixed Frame = `root` |
-| Real hardware | `ros2 launch pan_tilt_bringup hardware.launch.py` | Opens `/dev/ttyACM0`, holds current pose, then torque on. Add `show_rviz:=false` on a headless Orin |
-| Hardware + home to zero | `ros2 launch pan_tilt_startup home.launch.py` | Same as above, then smoothly moves both axes to 0 and reports `READY` |
-| Slider GUI for the real servos | `ros2 run pan_tilt_teleop sliders` | Needs the hardware running. Start after homing says `READY` |
-| Camera | `ros2 launch pan_tilt_bringup oak.launch.py` | Run next to view/hardware so the camera frames attach to the robot |
+| **Everything** | `ros2 launch pan_tilt_bringup all.launch.py` | motors + homing + camera, then the sliders once homing says `READY`. The usual one |
+| Motors + homing | `ros2 launch pan_tilt_bringup home.launch.py` | opens `/dev/ttyACM0`, holds the current pose, torque on, then smoothly moves both axes to 0 and reports `READY`. Add `show_rviz:=false` on a headless Orin |
+| Slider GUI | `ros2 launch pan_tilt_bringup sliders.launch.py` | needs `home.launch.py` running; start it after `READY` |
+| Camera | `ros2 launch pan_tilt_bringup oak.launch.py` | run next to `home` or `view` so the camera frames attach to the robot |
+| Model + fake joint sliders, **no motors** | `ros2 launch pan_tilt_bringup view.launch.py` | safe anytime; for checking the model before powering servos. RViz Fixed Frame = `root` |
+
+Arguments go on the end as `name:=value`, e.g. `ros2 launch pan_tilt_bringup all.launch.py
+show_rviz:=false`. `home` and `all` take the hardware ones too (`serial_port`,
+`yaw_servo_id`, `pitch_servo_id`, `yaw_direction`, `pitch_direction`); defaults are in
+`home.launch.py` and `ros2_ws/README.md`.
 
 `ros2 launch <package> <file>.launch.py` starts a set of nodes from a launch file;
 `ros2 run <package> <executable>` starts one program. Mixing them up gives "file not found".
@@ -245,10 +251,12 @@ root -> base_link -> yaw_link -> pitch_link -> oak_link -+- oak_rgb_optical_fram
 | TF: "two or more unconnected trees" between robot and `oak_*` frames | `oak_mount_tf` not running — start the camera with `oak.launch.py`, not the bare driver |
 | `colcon build` fails only on the Python packages | newer setuptools vs `--symlink-install`; build without the flag |
 | CMake: `Could not find ... "depthai"` | it's `find_package(depthai_v3 ...)` (see above) |
-| `CMake Deprecation Warning ... CMake < 3.10` | harmless; bump `cmake_minimum_required` to 3.10 to silence |
+| `CMake Deprecation Warning ... CMake < 3.10` | harmless (fixed in our packages; can still come from others) |
 | RViz: `Stereo is NOT SUPPORTED` | about 3D-glasses rendering, not the stereo camera. Harmless |
 | driver: `For RVC4 devices we currently support COPY method` | about Luxonis' newer camera platform; the S2 is RVC2. Harmless |
-| `ros2 launch <pkg> sliders` -> file not found | `sliders` is an executable: `ros2 run pan_tilt_teleop sliders` |
+| `ros2 launch <pkg> sliders` -> file not found | launch files need the full name: `ros2 launch pan_tilt_bringup sliders.launch.py` (or `ros2 run pan_tilt_tools sliders`) |
+| `all.launch.py`: "Homing did not reach READY ... sliders not started" | homing faulted (reason printed just above). Fix that; the motors still hold their last command |
+| old package names (`pan_tilt_startup`, `pan_tilt_teleop`) still work / show up | leftovers in `install/` from before the restructure: `rm -rf build install log` in `/app/ros2_ws`, then `colcon build` |
 
 ---
 

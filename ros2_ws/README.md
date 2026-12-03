@@ -27,11 +27,12 @@ Launch files (all in `pan_tilt_bringup/launch/`):
 
 | File | Starts |
 |---|---|
-| `all.launch.py` | `home` (with `start_sliders:=true`) + `oak`: everything, sliders once homing is `READY` |
+| `all.launch.py` | `home` + `oak`: everything, sliders once homing is `READY` (`sliders:=false` / `show_rviz:=false` for headless) |
 | `home.launch.py` | robot_state_publisher, ros2_control (the servo plugin), both controllers, homing, RViz (`show_rviz`) |
 | `sliders.launch.py` | the slider GUI |
 | `oak.launch.py` | camera driver + the `oak_link -> oak` mount transform |
 | `view.launch.py` | no motors: model, fake joint sliders (joint_state_publisher_gui), RViz |
+| `monitor.launch.py` | for another machine: RViz (`monitor.rviz`, compressed images) + sliders, nothing else |
 
 Config (`pan_tilt_bringup/config/`): `controllers.yaml` (controller manager + both
 controllers), `homing.yaml` (homing speeds, tolerances, limits), `oak.yaml` (camera).

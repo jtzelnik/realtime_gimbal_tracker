@@ -55,8 +55,8 @@ services:
     volumes:
       # gives shared volume for storing models (folder isn't in git; created if missing)
      - ./models:/app/models
-      # the whole repo at /app: edits on the host and in the container are the same files
-     - .:/app
+      # the whole ros2 ws
+     - ./ros2_ws:/app/ros2_ws
       # exposes the host's device nodes to the container (includes /dev/bus/usb for the OAK)
       #  the whole /dev, not single devices, so hardware plugged in after the container
       #  starts still shows up (the servo board appears as /dev/ttyACM0 when connected),

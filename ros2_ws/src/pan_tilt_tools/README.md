@@ -8,7 +8,7 @@ don't open the serial port or touch calibration. You normally start them through
 | Node (executable) | Started by | What it does |
 |---|---|---|
 | `homing` | `home.launch.py` (and so `all.launch.py`) | moves both axes smoothly to home once the controllers are up, then exits |
-| `sliders` | `sliders.launch.py`, or `all.launch.py` after homing | Tk window to move yaw/pitch by hand |
+| `sliders` | `sliders.launch.py`, `all.launch.py` after homing, or `monitor.launch.py` on another machine | Tk window to move yaw/pitch by hand |
 
 (`ros2 run pan_tilt_tools homing` / `ros2 run pan_tilt_tools sliders` also work, but
 homing then runs without its `homing.yaml` settings.)
@@ -45,6 +45,8 @@ release the motors.
 ```bash
 ros2 launch pan_tilt_bringup sliders.launch.py
 ```
+It only talks to topics, so it can run on a different machine than the motors (the laptop,
+via `monitor.launch.py`, while the Orin runs headless).
 Needs the motors running (`home.launch.py`) and should start after homing says `READY` —
 if started earlier, the sliders initialise to the pre-homing pose, and pressing Move would
 send the gimbal back there. The window needs display access (see the top-level README if
