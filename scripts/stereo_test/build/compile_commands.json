@@ -1,8 +1,0 @@
-[
-{
-  "directory": "/app/scripts/stereo_test/build",
-  "command": "/usr/bin/c++ -DDEPTHAI_ENABLE_PROTOBUF -DDEPTHAI_HAVE_BETA -DDEPTHAI_HAVE_DYNAMIC_CALIBRATION_SUPPORT -DDEPTHAI_HAVE_HOUSING_COORDINATES -DDEPTHAI_HAVE_OPENCV_SUPPORT -DDEPTHAI_MERGED_TARGET -DDEPTHAI_TARGET_CORE -DDEPTHAI_TARGET_OPENCV -DDEPTHAI_XTENSOR_SUPPORT -isystem /opt/depthai/include -isystem /usr/include/opencv4 -O3 -DNDEBUG -std=gnu++17 -o CMakeFiles/stereo_test.dir/main.cpp.o -c /app/scripts/stereo_test/main.cpp",
-  "file": "/app/scripts/stereo_test/main.cpp",
-  "output": "CMakeFiles/stereo_test.dir/main.cpp.o"
-}
-]
