@@ -1,11 +1,20 @@
-"""One-shot position startup coordinator for ROS 2 Jazzy.
+"""Startup homing for the pan/tilt (ROS 2 Jazzy).
 
-Owns no hardware or controller interfaces. Requires the existing
-forward_position_controller and joint_state_broadcaster to be active.
-Start the separate slider GUI only after this node reports READY.
+Once ros2_control is up, smoothly drives yaw and pitch from wherever they are to the
+home pose (homing.yaml in pan_tilt_bringup, default [0, 0]) with a quintic profile,
+checks they arrived, then exits:
+  exit code 0 = READY (both axes at home and settled)
+  exit code 1 = FAULT (timeout, stale feedback, ...) or interrupted
+pan_tilt_bringup/home.launch.py uses the exit code to start the slider GUI only after a
+successful home (start_sliders:=true, which all.launch.py sets).
+
+Owns no hardware: it only reads /joint_states and publishes to the
+forward_position_controller, like the sliders do. Status messages also go out on
+/pan_tilt_homing/status.
 """
 
 import math
+import sys
 import time
 
 import rclpy
@@ -30,7 +39,7 @@ def quintic_blend(s):
 
 class StartupCoordinator(Node):
     def __init__(self):
-        super().__init__('pan_tilt_startup')
+        super().__init__('pan_tilt_homing')
         defaults = {
             'joint_names': ['yaw_joint', 'pitch_joint'],
             'home_positions_rad': [0.0, 0.0],
@@ -260,9 +269,20 @@ class StartupCoordinator(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = None
+    exit_code = 1
     try:
         node = StartupCoordinator()
-        rclpy.spin(node)
+        # Run until homing is decided either way, then exit so launch files can react
+        # (home.launch.py starts the sliders only on exit code 0).
+        while rclpy.ok() and node.phase not in ('READY', 'FAULT'):
+            rclpy.spin_once(node, timeout_sec=0.1)
+        exit_code = 0 if node.phase == 'READY' else 1
+        # Keep spinning briefly so the last messages (status, and on FAULT the hold
+        # command) actually leave the process before it exits. _tick does nothing more
+        # once the phase is READY or FAULT.
+        flush_until = time.monotonic() + 0.5
+        while rclpy.ok() and time.monotonic() < flush_until:
+            rclpy.spin_once(node, timeout_sec=0.05)
     except KeyboardInterrupt:
         pass
     finally:
@@ -270,6 +290,7 @@ def main(args=None):
             node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
+    sys.exit(exit_code)
 
 
 if __name__ == '__main__':

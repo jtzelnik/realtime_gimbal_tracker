@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>pan_tilt_bringup</name><version>0.1.0</version>
-  <description>Visual and hardware bringup for two-axis STS3250 pan tilt</description>
+  <description>Launch files + config for the STS3250 pan/tilt: home (motors + homing), sliders, oak (camera), all (everything), view (no motors)</description>
   <maintainer email="maintainer@example.com">Robot maintainer</maintainer>
   <license>LicenseRef-Project-Source</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -9,6 +9,7 @@
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>pan_tilt_description</exec_depend>
   <exec_depend>pan_tilt_hardware</exec_depend>
+  <exec_depend>pan_tilt_tools</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>joint_state_publisher_gui</exec_depend>
   <exec_depend>controller_manager</exec_depend>

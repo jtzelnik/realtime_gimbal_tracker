@@ -1,7 +1,7 @@
 """Start the OAK-D S2 camera driver with this robot's settings (config/oak.yaml).
 
-Run it next to hardware.launch.py or view.launch.py: those publish the robot's TF
-(including oak_link). This file attaches the camera's frames to oak_link.
+Run it next to home.launch.py or view.launch.py (all.launch.py includes it): those publish
+the robot's TF (including oak_link). This file attaches the camera's frames to oak_link.
 Only one program can use the camera at a time.
 
 Topics: /oak/rgb/image_raw, /oak/stereo/image_raw (depth, mm, aligned to RGB),

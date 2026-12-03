@@ -20,9 +20,26 @@ source install/setup.bash
 |---|---|---|
 | `pan_tilt_description` | URDF | Onshape-exported model: links, meshes, joint axes, camera + TFmini frames, and the `<ros2_control>` block (xacro args for port, IDs, directions) |
 | `pan_tilt_hardware` | C++ plugin | ros2_control `SystemInterface` for the two STS3250 servos, using Feetech's SMS_STS serial code (vendored in `vendor/feetech/`) |
-| `pan_tilt_bringup` | launch + config | `view.launch.py` (no motors), `hardware.launch.py` (real servos), `oak.launch.py` (camera); `controllers.yaml`, `oak.yaml` |
-| `pan_tilt_startup` | Python node | `home.launch.py` = hardware + a coordinator that smoothly drives both axes to zero once everything is up |
-| `pan_tilt_teleop` | Python node | `sliders`: Tk window to command yaw/pitch by hand (see its own README) |
+| `pan_tilt_bringup` | launch + config | **every launch file** and config, see below |
+| `pan_tilt_tools` | Python nodes | `homing` (smooth startup move to zero, then exits) and `sliders` (Tk window to move yaw/pitch by hand); see its README |
+
+Launch files (all in `pan_tilt_bringup/launch/`):
+
+| File | Starts |
+|---|---|
+| `all.launch.py` | `home` (with `start_sliders:=true`) + `oak`: everything, sliders once homing is `READY` |
+| `home.launch.py` | robot_state_publisher, ros2_control (the servo plugin), both controllers, homing, RViz (`show_rviz`) |
+| `sliders.launch.py` | the slider GUI |
+| `oak.launch.py` | camera driver + the `oak_link -> oak` mount transform |
+| `view.launch.py` | no motors: model, fake joint sliders (joint_state_publisher_gui), RViz |
+
+Config (`pan_tilt_bringup/config/`): `controllers.yaml` (controller manager + both
+controllers), `homing.yaml` (homing speeds, tolerances, limits), `oak.yaml` (camera).
+
+How `all.launch.py` sequences things: the homing node **exits** when it's done (0 =
+`READY`, 1 = `FAULT`). `home.launch.py` watches for that exit and starts the sliders only on
+a 0; on a fault it prints why and leaves the sliders off. The camera starts right away, in
+parallel with homing.
 
 Joints: `yaw_joint` (pan, `base_link -> yaw_link`) and `pitch_joint` (tilt,
 `yaw_link -> pitch_link`). Everything that talks to the controller uses the order
@@ -41,7 +58,7 @@ Joints: `yaw_joint` (pan, `base_link -> yaw_link`) and `pitch_joint` (tilt,
 
 - `direction` is +1 if increasing servo counts turn the joint the positive way about its
   URDF axis, -1 otherwise.
-- Current values (defaults in `hardware.launch.py`):
+- Current values (defaults in `home.launch.py`, passed through by `all.launch.py`):
 
   | | yaw | pitch |
   |---|---|---|
@@ -50,10 +67,10 @@ Joints: `yaw_joint` (pan, `base_link -> yaw_link`) and `pitch_joint` (tilt,
   | serial port | `/dev/ttyACM0` | (same bus) |
 
   Override any of them on the command line, e.g.
-  `ros2 launch pan_tilt_bringup hardware.launch.py yaw_direction:=1 serial_port:=/dev/ttyACM1`.
+  `ros2 launch pan_tilt_bringup all.launch.py yaw_direction:=1 serial_port:=/dev/ttyACM1`.
 - The URDF's own xacro defaults are servo ID **-1** on purpose: if anything ever builds the
   hardware description without passing IDs, the plugin refuses to start instead of driving
-  random servos. `hardware.launch.py` always passes the real ones.
+  random servos. `home.launch.py` always passes the real ones.
 - Bus: 1,000,000 baud (the plugin rejects anything else). Motion parameters from the URDF:
   `speed 0`, `acceleration 100` (Feetech units). As far as I know, speed 0 means "no speed
   limit" (servo maximum) in Feetech's convention — so smoothness comes from whoever sends
@@ -65,8 +82,8 @@ Right now every layer allows the full **±pi rad (±180 deg)**:
 
 - URDF `<limit>` on both joints (`pan_tilt_description/urdf/pan_tilt.urdf.xacro`)
 - the plugin's `min_rad` / `max_rad` params (same file, inside `<ros2_control>`)
-- homing `lower_limits_rad` / `upper_limits_rad` (`pan_tilt_startup/config/startup.yaml`)
-- slider ranges (`pan_tilt_teleop`, params `yaw_min_rad` etc., default ±pi)
+- homing `lower_limits_rad` / `upper_limits_rad` (`pan_tilt_bringup/config/homing.yaml`)
+- slider ranges (`pan_tilt_tools` sliders, params `yaw_min_rad` etc., default ±pi)
 
 (The original commissioning setup used ±0.35 rad; that was widened.) These are software
 numbers, not measured mechanical travel. There are no hard stops or e-stop in software —
@@ -113,21 +130,15 @@ single message and exits. Send `[0.0, 0.0]` to go back.
 
 ---
 
-## Homing (`pan_tilt_startup`)
+## Homing
 
-`ros2 launch pan_tilt_startup home.launch.py` = `hardware.launch.py` (with its defaults) +
-the `coordinator` node. The coordinator:
+Part of `home.launch.py`: once the controllers are up, the `homing` node (`pan_tilt_tools`)
+moves both axes smoothly from wherever they are to `[0.0, 0.0]`, checks they arrived
+within ~1 deg (`READY`) or reports `FAULT: <reason>`, then exits. Settings in
+`pan_tilt_bringup/config/homing.yaml` (max 1.0 rad/s and 1.0 rad/s², at least 2 s per move).
+Details in `src/pan_tilt_tools/README.md`.
 
-1. waits for live `/joint_states` and for `forward_position_controller` to be active
-   (`WAITING`)
-2. plans a smooth quintic move (zero velocity + acceleration at both ends) from the current
-   pose to `home_positions_rad` = `[0.0, 0.0]` (`HOMING: from yaw=..., pitch=...`)
-3. checks both joints arrived within 0.0175 rad (~1 deg) and settled (`READY`), or reports
-   `FAULT: <reason>` (e.g. a timeout or stale joint feedback)
-
-Settings in `config/startup.yaml`: max 1.0 rad/s, max 1.0 rad/s², at least 2 s per move,
-25 Hz command rate, 30 s startup timeout. Status is also published (latched) on
-`/pan_tilt_startup/status`. Start the slider GUI only after `READY`.
+Note: it homes on **every** start of `home`/`all`. Make sure the path to zero is clear.
 
 ---
 
@@ -160,12 +171,15 @@ axes are bigger than the robot.
 3. Servo IDs unique and known (currently yaw 1, pitch 2).
 4. `ros2 launch pan_tilt_bringup view.launch.py` first: move the GUI sliders and check the
    model's axes and the camera/TFmini frames look right. No hardware involved.
-5. `ros2 launch pan_tilt_bringup hardware.launch.py`: should log
-   `Servo torque enabled; holding measured positions (not commanding zero)`.
+5. Clear the path to the mechanical zero (2047 ticks on both servos), then
+   `ros2 launch pan_tilt_bringup home.launch.py`. It should log
+   `Servo torque enabled; holding measured positions (not commanding zero)`, then homing
+   moves both axes to zero and says `READY`. (Homing to zero lands on tick 2047 whatever
+   the `direction` signs are, so a wrong sign doesn't send it the wrong way here.)
 6. Small test move (the `ros2 topic pub ... [0.05, 0.0]` above) on each axis; check the
    real gimbal turns the same way as the model in RViz. If not, flip that joint's
    `direction`.
-7. Only then: big moves, homing, sliders.
+7. Only then: big moves, sliders, `all.launch.py`.
 
 ---
 

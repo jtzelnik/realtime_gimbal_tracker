@@ -1,19 +1,18 @@
 <?xml version="1.0"?>
 <package format="3">
-  <name>pan_tilt_startup</name>
-  <version>0.1.0</version>
-  <description>Startup coordinator to smoothly move the STS3250 yaw and pitch axes to their calibrated zero.</description>
+  <name>pan_tilt_tools</name>
+  <version>0.2.0</version>
+  <description>Python nodes for the STS3250 pan/tilt: startup homing (homing) and the Tk slider GUI (sliders)</description>
   <maintainer email="maintainer@example.com">Robot maintainer</maintainer>
+  <!-- homing.py came from the Apache-2.0 startup package, sliders.py from a project-source package -->
   <license>Apache-2.0</license>
+  <license>LicenseRef-Project-Source</license>
   <buildtool_depend>ament_python</buildtool_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>controller_manager_msgs</exec_depend>
-  <exec_depend>launch</exec_depend>
-  <exec_depend>launch_ros</exec_depend>
-  <exec_depend>ament_index_python</exec_depend>
-  <exec_depend>pan_tilt_bringup</exec_depend>
+  <exec_depend>python3-tk</exec_depend>
   <export>
     <build_type>ament_python</build_type>
   </export>
