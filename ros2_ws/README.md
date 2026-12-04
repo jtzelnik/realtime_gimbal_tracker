@@ -30,7 +30,7 @@ Launch files (all in `pan_tilt_bringup/launch/`):
 
 | File | Starts |
 |---|---|
-| `all.launch.py` | `home` + `oak` + `tfmini` + `laser`: everything, sliders once homing is `READY` (`sliders:=false` / `show_rviz:=false` for headless, `tfmini:=false` without the lidar, `laser:=false` without the laser driver) |
+| `all.launch.py` | `home` + `oak` + `tfmini` + `laser`: everything, headless by default (`show_rviz:=true` / `sliders:=true` for windows here; sliders once homing is `READY`), `tfmini:=false` without the lidar, `laser:=false` without the laser driver) |
 | `home.launch.py` | robot_state_publisher, ros2_control (the servo plugin), both controllers, homing, RViz (`show_rviz`) |
 | `sliders.launch.py` | the slider GUI |
 | `oak.launch.py` | camera driver + the `oak_link -> oak` mount transform |

@@ -3,7 +3,7 @@
     ros2 launch pan_tilt_bringup monitor.launch.py
 
 For the laptop while the robot runs headless on the Orin:
-    Orin:   ros2 launch pan_tilt_bringup all.launch.py show_rviz:=false sliders:=false
+    Orin:   ros2 launch pan_tilt_bringup all.launch.py   (headless by default)
     laptop: ros2 launch pan_tilt_bringup monitor.launch.py   (after the Orin says READY)
 Both containers use the host network and ROS_DOMAIN_ID=0, so they see each other's topics.
 Don't start home/all/oak on the laptop at the same time: that would be a second robot stack

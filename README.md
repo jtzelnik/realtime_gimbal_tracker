@@ -138,7 +138,7 @@ Every launch file lives in `pan_tilt_bringup`:
 
 | What | Command | Notes |
 |---|---|---|
-| **Everything** | `ros2 launch pan_tilt_bringup all.launch.py` | motors + homing + camera + lidar + laser driver, then the sliders once homing says `READY`. The usual one. `tfmini:=false` / `laser:=false` to leave those out (use `laser:=false` on the laptop) |
+| **Everything** | `ros2 launch pan_tilt_bringup all.launch.py` | motors + homing + camera + lidar + laser driver, **no windows** (headless: watch and drive from the laptop with `monitor.launch.py`). The usual one. `show_rviz:=true sliders:=true` for RViz and the sliders on this machine (sliders after homing says `READY`); `tfmini:=false` / `laser:=false` to leave those out (use `laser:=false` on the laptop) |
 | Motors + homing | `ros2 launch pan_tilt_bringup home.launch.py` | opens `/dev/ttyACM0`, holds the current pose, torque on, then smoothly moves both axes to 0 and reports `READY`. Add `show_rviz:=false` on a headless Orin |
 | Slider GUI | `ros2 launch pan_tilt_bringup sliders.launch.py` | needs `home.launch.py` running; start it after `READY` |
 | Camera | `ros2 launch pan_tilt_bringup oak.launch.py` | run next to `home` or `view` so the camera frames attach to the robot |
@@ -147,7 +147,7 @@ Every launch file lives in `pan_tilt_bringup`:
 | Model + fake joint sliders, **no motors** | `ros2 launch pan_tilt_bringup view.launch.py` | safe anytime; for checking the model before powering servos. RViz Fixed Frame = `root` |
 
 Arguments go on the end as `name:=value`, e.g. `ros2 launch pan_tilt_bringup all.launch.py
-show_rviz:=false`. `home` and `all` take the hardware ones too (`serial_port`,
+show_rviz:=true`. `home` and `all` take the hardware ones too (`serial_port`,
 `yaw_servo_id`, `pitch_servo_id`, `yaw_direction`, `pitch_direction`); defaults are in
 `home.launch.py` and `ros2_ws/README.md`.
 

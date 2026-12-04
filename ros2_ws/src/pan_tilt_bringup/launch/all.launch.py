@@ -1,18 +1,19 @@
-"""Everything: motors + homing, camera, lidar, laser, and the slider GUI once homing is READY.
+"""Everything on the robot: motors + homing, camera, lidar, laser. No windows by default.
 
     ros2 launch pan_tilt_bringup all.launch.py
 
+Default = headless (the Orin with no monitor): watch and drive it from the laptop with
+monitor.launch.py (RViz + sliders). On a machine with a screen, for windows here too:
+    ros2 launch pan_tilt_bringup all.launch.py show_rviz:=true sliders:=true
+
 = home.launch.py (start_sliders:=true) + oak.launch.py + tfmini.launch.py + laser.launch.py.
-The camera, lidar and laser driver start in parallel with homing; the sliders only after a
-successful home. The laser driver only holds the laser off until something publishes
-/laser/enable. Ctrl+C stops all of it. Arguments: show_rviz and sliders (both default true),
+The camera, lidar and laser driver start in parallel with homing; the sliders (if on) only
+after a successful home. The laser driver only holds the laser off until something publishes
+/laser/enable. Ctrl+C stops all of it. Arguments: show_rviz and sliders (both default false),
 tfmini (default true; false = no lidar driver), tfmini_port (default: our FTDI USB cable),
 laser (default true; false = no laser driver, e.g. on the laptop, where the laser's ESP32
 isn't plugged in), laser_port (default: the ESP32's USB chip), plus the hardware ones from
 home.launch.py (serial_port, yaw_servo_id, ...), passed through.
-
-Headless (the Orin with no monitor), watching from the laptop with monitor.launch.py:
-    ros2 launch pan_tilt_bringup all.launch.py show_rviz:=false sliders:=false
 """
 
 from launch import LaunchDescription
@@ -28,10 +29,10 @@ PASS_THROUGH = {
     'pitch_servo_id': '2',
     'yaw_direction': '-1',
     'pitch_direction': '1',
-    'show_rviz': 'true',
+    'show_rviz': 'false',   # headless by default (home.launch.py's own default stays true)
 }
 # not passed through under the same name: becomes home.launch.py's start_sliders
-SLIDERS_DEFAULT = 'true'
+SLIDERS_DEFAULT = 'false'
 # the lidar's port is called tfmini_port here (serial_port is the servo bus); it becomes
 # tfmini.launch.py's port. Default: the FTDI USB cable by its permanent name (tfmini.launch.py)
 TFMINI_PORT_DEFAULT = '/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG03FR7Q-if00-port0'
