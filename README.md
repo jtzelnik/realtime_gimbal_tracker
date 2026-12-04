@@ -234,6 +234,13 @@ root -> base_link -> yaw_link -> pitch_link -> oak_link -+- oak_rgb_optical_fram
 - `devcontainer.json` sets the workspace to `/app`, installs the Python/C++/CMake
   extensions in the container, runs the `xhost` line on the host, and turns off CMake
   Tools' auto-configure (the "Select a Kit" prompt — we build in the terminal).
+- **C++ IntelliSense** (no red squiggles under ROS `#include`s): each C++ package's
+  `CMakeLists.txt` has CMake write `build/<package>/compile_commands.json`, the exact
+  compiler command for every file, include paths and all, and `devcontainer.json` points
+  the C++ extension at those files (`C_Cpp.default.compileCommands`). So: `colcon build`
+  once, then the squiggles go. A new C++ package needs the same `set(...)` line in its
+  `CMakeLists.txt` and its path added to `devcontainer.json`. Squiggles under a header that
+  nothing has compiled yet are normal until the next build.
 - **If the container won't start**, the real error is in the Dev Containers log above the
   red `Command failed` line (Ctrl+F `error` in that terminal). Or run
   `docker compose build` / `docker compose up -d` on the host for a cleaner error.
@@ -298,7 +305,7 @@ root -> base_link -> yaw_link -> pitch_link -> oak_link -+- oak_rgb_optical_fram
       `ros2_ws/README.md`, "Why not an Orin header pin")
 - [ ] Laser: meter on the gate while the ESP32 powers up, resets (EN button) and is flashed;
       must stay ~0 V. Until then, kill switch off whenever the laser driver isn't up
-- [ ] Laser checkbox in the slider GUI (publishes `/laser/enable` while ticked), for aiming by hand
+- [x] Laser checkbox in the slider GUI (publishes `/laser/enable` while ticked), for aiming by hand
 - [ ] Orin header UART (pins 8/10): receive pin held low on JetPack 7, so the TFmini uses a
       USB cable for now; recheck after JetPack updates (`ros2_ws/README.md`, "Why not the
       header UART")

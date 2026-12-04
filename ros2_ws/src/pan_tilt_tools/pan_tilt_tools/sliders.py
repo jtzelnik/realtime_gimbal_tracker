@@ -1,7 +1,10 @@
-"""Two-axis position GUI for the existing pan_tilt_bringup forward controller.
+"""Two-axis position GUI for the existing pan_tilt_bringup forward controller,
+plus a laser on/off checkbox.
 
 This node does not command anything on startup. It synchronizes its two
 command sliders from /joint_states, then requires an explicit user action.
+The laser checkbox starts unticked; while ticked, the GUI keeps publishing
+true on /laser/enable, which is what the laser driver's dead-man wants.
 """
 
 import math
@@ -10,9 +13,11 @@ import tkinter as tk
 from tkinter import ttk
 
 import rclpy
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64MultiArray
+from std_msgs.msg import Bool, Float64MultiArray
 
 
 JOINT_NAMES = ('yaw_joint', 'pitch_joint')
@@ -20,6 +25,11 @@ COMMAND_TOPIC = '/forward_position_controller/commands'
 FEEDBACK_TOPIC = '/joint_states'
 MAX_FEEDBACK_AGE = 1.0  # seconds; block commands if feedback is stale
 LIVE_MIN_INTERVAL = 0.08  # seconds between live slider publications
+# laser_driver: true on /laser/enable keeps the laser on for 200 ms, so the GUI resends it on
+# every tick (40 ms) while the box is ticked. /laser/state is what the ESP32 reports.
+LASER_ENABLE_TOPIC = '/laser/enable'
+LASER_STATE_TOPIC = '/laser/state'
+MAX_CALLBACKS_PER_TICK = 50  # drain what arrived since the last tick, but never hang the GUI
 
 
 class SliderNode(Node):
@@ -44,12 +54,26 @@ class SliderNode(Node):
         self.received_at = {}
         self.publisher = self.create_publisher(Float64MultiArray, COMMAND_TOPIC, 10)
         self.create_subscription(JointState, FEEDBACK_TOPIC, self._on_state, 10)
+        self.laser_state = None  # None until the laser driver has said anything
+        self.laser_publisher = self.create_publisher(Bool, LASER_ENABLE_TOPIC, 10)
+        # transient_local, like the driver's publisher: we get its last state on joining
+        self.create_subscription(
+            Bool, LASER_STATE_TOPIC, self._on_laser_state,
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
 
     def _on_state(self, msg):
         for name, value in zip(msg.name, msg.position):
             if name in JOINT_NAMES and math.isfinite(value):
                 self.latest[name] = float(value)
                 self.received_at[name] = time.monotonic()
+
+    def _on_laser_state(self, msg):
+        self.laser_state = bool(msg.data)
+
+    def send_laser(self, on):
+        msg = Bool()
+        msg.data = on
+        self.laser_publisher.publish(msg)
 
     def feedback_is_current(self):
         now = time.monotonic()
@@ -80,15 +104,21 @@ class SliderNode(Node):
 class SliderWindow:
     def __init__(self, node):
         self.node = node
+        # Own executor, so each tick can work through every message that arrived since the
+        # last one (/joint_states alone comes faster than one per 40 ms tick).
+        self.executor = SingleThreadedExecutor()
+        self.executor.add_node(node)
         self.root = tk.Tk()
         self.root.title('STS3250 pan / tilt control')
-        self.root.geometry('560x340')
-        self.root.minsize(485, 315)
+        self.root.geometry('560x420')
+        self.root.minsize(485, 395)
         self.root.protocol('WM_DELETE_WINDOW', self.close)
         self.ready = False
         self.suppress_change = False
         self.last_sent = 0.0
         self.live = tk.BooleanVar(value=False)
+        self.laser = tk.BooleanVar(value=False)
+        self.laser_text = tk.StringVar(value='Laser driver: not seen')
         self.status = tk.StringVar(value='Waiting for yaw and pitch joint feedback...')
         self.actual_text = {}
         self.target_text = {}
@@ -131,6 +161,15 @@ class SliderWindow:
         self.live_check = ttk.Checkbutton(controls, text='Live control', variable=self.live)
         self.live_check.pack(side='left')
         self.live_check.state(['disabled'])
+
+        laser_box = ttk.LabelFrame(frame, text='Laser', padding=8)
+        laser_box.pack(fill='x', pady=(0, 8))
+        ttk.Checkbutton(laser_box, text='Laser on (while ticked)', variable=self.laser,
+            command=self.on_laser_toggled).pack(side='left')
+        ttk.Label(laser_box, textvariable=self.laser_text).pack(side='right')
+        ttk.Label(laser_box, text='Kill switch still rules. Goes off within 0.2 s if this window '
+            'closes, freezes or loses the network.', foreground='#995000',
+            wraplength=505).pack(side='bottom', anchor='w', pady=(6, 0))
 
         ttk.Label(frame, textvariable=self.status, wraplength=510).pack(anchor='w')
         ttk.Label(frame, text='Closing this GUI stops new commands, not a move already in progress.',
@@ -180,11 +219,26 @@ class SliderWindow:
         if ok:
             self.last_sent = time.monotonic()
 
+    def on_laser_toggled(self):
+        # Right away, not at the next tick: unticking turns it off now.
+        self.node.send_laser(self.laser.get())
+
+    def update_laser(self):
+        if self.laser.get():
+            self.node.send_laser(True)  # keeps the driver's 200 ms dead-man fed
+        state = self.node.laser_state
+        if state is None:
+            self.laser_text.set('Laser driver: not seen')
+        else:
+            self.laser_text.set('Laser: ON' if state else 'Laser: off')
+
     def tick(self):
         if not rclpy.ok():
             self.close()
             return
-        rclpy.spin_once(self.node, timeout_sec=0.0)
+        for _ in range(MAX_CALLBACKS_PER_TICK):
+            self.executor.spin_once(timeout_sec=0.0)
+        self.update_laser()
         current = self.node.feedback_is_current()
         in_range = current and self.node.within_limits(self.node.latest)
         if current:
@@ -208,6 +262,9 @@ class SliderWindow:
         self.root.after(40, self.tick)
 
     def close(self):
+        if self.laser.get():
+            self.laser.set(False)
+            self.node.send_laser(False)  # if this gets lost, the dead-man still ends it
         try:
             self.root.destroy()
         except tk.TclError:

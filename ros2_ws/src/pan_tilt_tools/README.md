@@ -8,7 +8,7 @@ don't open the serial port or touch calibration. You normally start them through
 | Node (executable) | Started by | What it does |
 |---|---|---|
 | `homing` | `home.launch.py` (and so `all.launch.py`) | moves both axes smoothly to home once the controllers are up, then exits |
-| `sliders` | `sliders.launch.py`, `all.launch.py` after homing, or `monitor.launch.py` on another machine | Tk window to move yaw/pitch by hand |
+| `sliders` | `sliders.launch.py`, `all.launch.py` after homing, or `monitor.launch.py` on another machine | Tk window to move yaw/pitch by hand, plus a laser on/off checkbox |
 
 (`ros2 run pan_tilt_tools homing` / `ros2 run pan_tilt_tools sliders` also work, but
 homing then runs without its `homing.yaml` settings.)
@@ -68,6 +68,16 @@ Behavior:
   outside the slider limits (rather than clamping, which could make the other axis jump).
 - Closing the window stops *new* commands; a move already sent still finishes. No e-stop
   here — don't treat this as a safety control.
+- **Laser** (checkbox, starts unticked; works without joint feedback): while ticked, publishes
+  `true` on `/laser/enable` every 40 ms, which keeps `laser_driver`'s 200 ms dead-man fed.
+  Unticking sends `false` at once; closing the window sends `false` too. If the window
+  freezes or the network drops, the messages stop and the driver switches the laser off
+  within ~0.2 s. The label on the right shows `/laser/state` (what the ESP32 reports), or
+  `Laser driver: not seen` if no laser driver is running. Over Wi-Fi (the laptop) a stall of
+  more than 200 ms makes the laser blink off; that's the dead-man working. The physical kill
+  switch still overrides all of this.
+- Each GUI tick (40 ms) handles every ROS message that arrived since the last one, so the
+  laser state and joint feedback don't queue up behind each other.
 
 Limits: ROS parameters `yaw_min_rad`, `yaw_max_rad`, `pitch_min_rad`, `pitch_max_rad`,
 default ±pi (±180 deg). Keep them in line with the URDF, hardware and homing limits — the

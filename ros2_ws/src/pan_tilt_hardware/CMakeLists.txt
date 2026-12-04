@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 project(pan_tilt_hardware)
+# writes build/pan_tilt_hardware/compile_commands.json: each compiler command with its include
+# paths, which VS Code's C++ IntelliSense reads (.devcontainer/devcontainer.json)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

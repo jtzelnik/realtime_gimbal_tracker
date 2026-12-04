@@ -435,7 +435,8 @@ container may open it because of the `c 188:* rmw` rule (188 = USB-serial device
   subscriber that starts later still gets the latest value.
 - On Ctrl+C it sends `0`.
 
-Try it (Orin, with `all.launch.py` or `laser.launch.py` running):
+By hand: the slider GUI has a **Laser** checkbox (on while ticked; `pan_tilt_tools`
+README). From the command line (Orin, with `all.launch.py` or `laser.launch.py` running):
 
 ```bash
 ros2 topic pub -r 20 /laser/enable std_msgs/msg/Bool "{data: true}"

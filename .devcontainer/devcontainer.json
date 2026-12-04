@@ -15,7 +15,15 @@
       "extensions": ["ms-python.python", "ms-vscode.cpptools", "ms-vscode.cmake-tools"],
       "settings": {
         // don't auto-configure CMake projects (the "Select a Kit" prompt); build in the terminal
-        "cmake.configureOnOpen": false
+        "cmake.configureOnOpen": false,
+        // C++ IntelliSense: read the exact compiler commands (include paths into
+        // /opt/ros/jazzy etc.) that colcon's CMake writes for each C++ package. The files
+        // appear after the first colcon build; add a line here for each new C++ package.
+        "C_Cpp.default.compileCommands": [
+          "/app/ros2_ws/build/pan_tilt_hardware/compile_commands.json",
+          "/app/ros2_ws/build/tfmini_driver/compile_commands.json",
+          "/app/ros2_ws/build/laser_driver/compile_commands.json"
+        ]
       }
     }
   }
