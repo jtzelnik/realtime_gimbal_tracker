@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Fast DDS (ROS 2 Jazzy's default middleware) settings: ROS traffic between the laptop and
+  the Orin goes over the Ethernet cable only, never over Wi-Fi.
+  Loaded through FASTRTPS_DEFAULT_PROFILES_FILE in docker-compose.yml.
+
+  Without this, Fast DDS uses every network it finds and can send the same data over Wi-Fi
+  too. With it, it may only use:
+    - the cable: 192.168.77.1 (laptop) and 192.168.77.2 (Orin). Each machine uses the one
+      it has and ignores the other.
+    - 127.0.0.1 and shared memory: nodes on the same machine (shared memory carries the big
+      messages like camera images between processes there).
+  So each machine alone still works normally; the two only see each other through the cable.
+  Setup and how to switch back to Wi-Fi: top-level README, "Laptop <-> Orin cable".
+-->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>cable_udp</transport_id>
+      <type>UDPv4</type>
+      <interfaceWhiteList>
+        <address>192.168.77.1</address>
+        <address>192.168.77.2</address>
+        <address>127.0.0.1</address>
+      </interfaceWhiteList>
+    </transport_descriptor>
+    <transport_descriptor>
+      <transport_id>shm</transport_id>
+      <type>SHM</type>
+    </transport_descriptor>
+  </transport_descriptors>
+
+  <participant profile_name="cable_only" is_default_profile="true">
+    <rtps>
+      <!-- only the two transports above, instead of Fast DDS's built-in "every network" UDP -->
+      <userTransports>
+        <transport_id>cable_udp</transport_id>
+        <transport_id>shm</transport_id>
+      </userTransports>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+</profiles>

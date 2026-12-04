@@ -229,6 +229,46 @@ root -> base_link -> yaw_link -> pitch_link -> oak_link -+- oak_rgb_optical_fram
 
 ---
 
+## Laptop <-> Orin cable
+
+ROS between the two machines runs over a direct Ethernet cable, not Wi-Fi: Wi-Fi delays
+and drops parts of the camera images, and the small messages (joint states, TF) wait behind
+them, which is what made RViz on the laptop stutter. Gigabit Ethernet: ~940 Mbit/s, well
+under 1 ms, no loss. Wi-Fi stays on for internet and anything else.
+
+| Machine | Interface | Cable address |
+|---|---|---|
+| laptop | `enp132s0` | `192.168.77.1` |
+| Orin | `enP8p1s0` | `192.168.77.2` |
+
+`ros2_ws/fastdds_cable.xml` tells Fast DDS (ROS's middleware) to use only those two
+addresses, loopback and shared memory; `docker-compose.yml` loads it
+(`FASTRTPS_DEFAULT_PROFILES_FILE`). Without it Fast DDS uses every network it finds and can
+send the same data over Wi-Fi as well.
+
+Setup, once per machine, **on the host** (NetworkManager, Ubuntu's network service, keeps
+it across reboots):
+
+```bash
+# laptop
+sudo nmcli connection add type ethernet ifname enp132s0 con-name laptop-orin-cable ipv4.method manual ipv4.addresses 192.168.77.1/24 ipv6.method link-local connection.autoconnect-priority 10
+sudo nmcli connection up laptop-orin-cable
+# Orin
+sudo nmcli connection add type ethernet ifname enP8p1s0 con-name orin-laptop-cable ipv4.method manual ipv4.addresses 192.168.77.2/24 ipv6.method link-local connection.autoconnect-priority 10
+sudo nmcli connection up orin-laptop-cable
+```
+
+No gateway is set, so internet traffic keeps using Wi-Fi. Check: `ping -c 3 192.168.77.2`
+from the laptop. SSH works over it too: `ssh jtzelnik@192.168.77.2`. Undo:
+`sudo nmcli connection delete laptop-orin-cable` (laptop) / `orin-laptop-cable` (Orin).
+
+- Each machine alone still works (loopback + shared memory); they just don't see each
+  other without the cable.
+- Plug the cable in **before** starting ROS: Fast DDS picks its networks when a node
+  starts. Plugged in later = restart the launch.
+- Back to Wi-Fi: delete the `FASTRTPS_DEFAULT_PROFILES_FILE` line in `docker-compose.yml`
+  and recreate the container on both machines.
+
 ## VS Code
 
 - `devcontainer.json` sets the workspace to `/app`, installs the Python/C++/CMake

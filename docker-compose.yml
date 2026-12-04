@@ -40,6 +40,10 @@ services:
     environment:
       # nodes only see each other with the same domain id; use the same one on both machines
       - ROS_DOMAIN_ID=0
+      # ROS traffic between the laptop and the Orin over the Ethernet cable only, not Wi-Fi
+      #  (what the file does and how to set up the cable: README, "Laptop <-> Orin cable").
+      #  Delete this line and recreate the container to go back to Wi-Fi
+      - FASTRTPS_DEFAULT_PROFILES_FILE=/app/ros2_ws/fastdds_cable.xml
       # which X display GUI programs (RViz, the slider window, cv::imshow) draw on:
       # the host's value, or :0 if the host has none set (e.g. started over ssh)
       - DISPLAY=${DISPLAY:-:0}
