@@ -7,8 +7,9 @@ The camera, lidar and laser driver start in parallel with homing; the sliders on
 successful home. The laser driver only holds the laser off until something publishes
 /laser/enable. Ctrl+C stops all of it. Arguments: show_rviz and sliders (both default true),
 tfmini (default true; false = no lidar driver), tfmini_port (default: our FTDI USB cable),
-laser (default true; false = no laser driver, e.g. on the laptop, which has no such pin), plus
-the hardware ones from home.launch.py (serial_port, yaw_servo_id, ...), passed through.
+laser (default true; false = no laser driver, e.g. on the laptop, where the laser's ESP32
+isn't plugged in), laser_port (default: the ESP32's USB chip), plus the hardware ones from
+home.launch.py (serial_port, yaw_servo_id, ...), passed through.
 
 Headless (the Orin with no monitor), watching from the laptop with monitor.launch.py:
     ros2 launch pan_tilt_bringup all.launch.py show_rviz:=false sliders:=false
@@ -34,6 +35,8 @@ SLIDERS_DEFAULT = 'true'
 # the lidar's port is called tfmini_port here (serial_port is the servo bus); it becomes
 # tfmini.launch.py's port. Default: the FTDI USB cable by its permanent name (tfmini.launch.py)
 TFMINI_PORT_DEFAULT = '/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG03FR7Q-if00-port0'
+# the laser ESP32's port, likewise: becomes laser.launch.py's port (default as there)
+LASER_PORT_DEFAULT = '/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0'
 
 
 def generate_launch_description():
@@ -47,7 +50,9 @@ def generate_launch_description():
     args.append(DeclareLaunchArgument('tfmini_port', default_value=TFMINI_PORT_DEFAULT,
                                       description='serial port of the TFmini'))
     args.append(DeclareLaunchArgument('laser', default_value='true',
-                                      description='start the laser on/off driver (GPIO)'))
+                                      description='start the laser on/off driver (ESP32)'))
+    args.append(DeclareLaunchArgument('laser_port', default_value=LASER_PORT_DEFAULT,
+                                      description='serial port of the laser ESP32'))
     home_args = {k: LaunchConfiguration(k) for k in PASS_THROUGH}
     home_args['start_sliders'] = LaunchConfiguration('sliders')
     return LaunchDescription(args + [
@@ -58,5 +63,6 @@ def generate_launch_description():
                                  launch_arguments={'port': LaunchConfiguration('tfmini_port')}.items(),
                                  condition=IfCondition(LaunchConfiguration('tfmini'))),
         IncludeLaunchDescription(launch_file('laser.launch.py'),
+                                 launch_arguments={'port': LaunchConfiguration('laser_port')}.items(),
                                  condition=IfCondition(LaunchConfiguration('laser'))),
     ])

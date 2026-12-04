@@ -24,7 +24,7 @@ source install/setup.bash
 | `pan_tilt_bringup` | launch + config | **every launch file** and config, see below |
 | `pan_tilt_tools` | Python nodes | `homing` (smooth startup move to zero, then exits) and `sliders` (Tk window to move yaw/pitch by hand); see its README |
 | `tfmini_driver` | C++ node | reads the TFmini Plus lidar over its serial port, publishes `/tfmini/range`; see "TFmini" below |
-| `laser_driver` | C++ node | switches the laser through a GPIO pin, with a dead-man timeout: `/laser/enable` in, `/laser/state` out; see "Laser" below |
+| `laser_driver` | C++ node | switches the laser through an ESP32 on USB (its firmware: `firmware/laser_esp32/` at the repo root), with dead-man timeouts: `/laser/enable` in, `/laser/state` out; see "Laser" below |
 
 Launch files (all in `pan_tilt_bringup/launch/`):
 
@@ -35,13 +35,13 @@ Launch files (all in `pan_tilt_bringup/launch/`):
 | `sliders.launch.py` | the slider GUI |
 | `oak.launch.py` | camera driver + the `oak_link -> oak` mount transform |
 | `tfmini.launch.py` | lidar driver, on the FTDI USB cable (`port:=...` for another port) |
-| `laser.launch.py` | laser on/off driver (header pin 32); Orin only |
+| `laser.launch.py` | laser on/off driver, talking to the ESP32 (`port:=...` for another port) |
 | `view.launch.py` | no motors: model, fake joint sliders (joint_state_publisher_gui), RViz |
 | `monitor.launch.py` | for another machine: RViz (`monitor.rviz`, compressed images) + sliders, nothing else |
 
 Config (`pan_tilt_bringup/config/`): `controllers.yaml` (controller manager + both
 controllers), `homing.yaml` (homing speeds, tolerances, limits), `oak.yaml` (camera),
-`tfmini.yaml` (lidar), `laser.yaml` (laser pin and dead-man timeout).
+`tfmini.yaml` (lidar), `laser.yaml` (laser dead-man timeout).
 
 How `all.launch.py` sequences things: the homing node **exits** when it's done (0 =
 `READY`, 1 = `FAULT`). `home.launch.py` watches for that exit and starts the sliders only on
@@ -338,42 +338,102 @@ Quarton VLM-520-03-LPT: a 520 nm green dot module, under 1 mW (Class 2), 7–10 
 its own constant-power driver inside. **Its metal case is connected to + (positive)**: keep it
 in the plastic clamp, never touching metal or the frame.
 
+A MOSFET switches it, and an **ESP32 board on USB** drives the MOSFET: the ROS node sends it
+`1`/`0` over the USB cable. The ESP32 is there because the Orin's header pins can't drive the
+MOSFET (see "Why not an Orin header pin" below).
+
 ### Circuit (breadboard)
 
 ```
 12 V in -> PTC fuse -> 1N5819 (stripe toward the regulator) -> kill switch -> L7809CV IN
 L7809CV OUT (9 V) -> laser red          laser black -> IRLB8721 drain (middle leg)
-IRLB8721 source (right leg) -> ground   Orin header pin 32 -> 100 ohm -> IRLB8721 gate (left leg)
-100 kohm from gate to ground            Orin header pin 30 (GND) -> breadboard ground
+IRLB8721 source (right leg) -> ground   ESP32 D25 -> 100 ohm -> IRLB8721 gate (left leg)
+100 kohm from gate to ground            ESP32 GND -> breadboard ground
 L7809CV caps: 0.33 uF IN-GND, 0.1 uF OUT-GND, close to its legs
+ESP32 micro-USB -> a USB port on the Orin (power and data)
 ```
 
-- The MOSFET is a switch in the laser's ground lead ("low side"). Pin 32 high (3.3 V) = gate
-  on = laser on. The IRLB8721 is fully on at 3.3 V; a 2N7000 may not be.
-- The 100 kohm pull-down keeps the gate off whenever nothing drives pin 32.
+- The MOSFET is a switch in the laser's ground lead ("low side"). D25 high (3.3 V) = gate on
+  = laser on. The IRLB8721 is fully on at 3.3 V; a 2N7000 may not be.
+- The pull-down (gate to ground) keeps the gate off whenever nothing drives D25: while the
+  ESP32 boots, while it's being flashed, when it's unplugged. 100 kohm is the design value;
+  the 1 Mohm from the pin-32 tests works too.
+- The ESP32's GND wire joins its ground to the breadboard's; its USB cable joins it to the
+  Orin's. No ground wire from the Orin header: it would be a second path between the same
+  grounds (a ground loop).
+- Pins on the board (ESP32 module at the top, USB socket at the bottom, as printed): **D25**
+  is the 8th pin from the top on the left edge (`EN VP VN D34 D35 D32 D33 D25`); **GND** is
+  the 14th on the same edge, between `D13` and `VIN`.
+- Why D25: it isn't one of the pins the ESP32 reads at power-up to decide how to boot
+  (0, 2, 5, 12, 15), isn't input-only (34–39), and doesn't wiggle during boot (1, 3, 5, 14
+  and 15 do).
 - With low-side switching, the laser's red lead and case stay at +9 V even while it's off.
 - The kill switch cuts the 12 V itself, so it works whatever the software does.
 - Servo power stays off this breadboard (amps); only the grounds are shared.
-- Commission in this order: regulator alone (9 V at OUT, laser unplugged), then pin 32 with a
+- Commission in this order: regulator alone (9 V at OUT, laser unplugged), then D25 with a
   meter, then the laser with the kill switch off, then the kill switch on, aimed at a wall.
+
+### ESP32 firmware
+
+The board: a 30-pin "ESP32 DevKit" clone (ESP-WROOM-32 module, CP2102 USB chip, micro-USB).
+Its program is `firmware/laser_esp32/laser_esp32.ino` at the repo root (an Arduino sketch).
+It's flashed from the **Arduino IDE on the laptop** (not from the container, which doesn't
+have `firmware/` mounted). What it does:
+
+- Starts with D25 low (laser off).
+- Reads single characters at 115200 baud: `1` = on, `0` = off, `?` = report the state.
+  Everything else is ignored. It answers in lines: `laser_esp32 ready` (just started),
+  `laser_esp32 on`, `laser_esp32 off`, `laser_esp32 off: timeout`.
+- **Its own dead-man:** a `1` lasts 200 ms. If the `1`s stop (laser_driver crashed, USB cable
+  out, Orin hung), the ESP32 turns the laser off by itself.
+- Its blue LED on D2 (on boards that have one) copies D25: a laser indicator that works with
+  the kill switch off.
+
+Flashing, with the Arduino IDE (2.x) on the laptop. Once: install **"esp32 by Espressif
+Systems"** in its Boards Manager (left bar, board icon; 4.0.0 at the time of writing). Then,
+board plugged into the laptop:
+
+1. **File -> Open** `~/pytorch_vision/firmware/laser_esp32/laser_esp32.ino`. The IDE edits the
+   repo's own file (it wants a sketch in a folder of the same name, which this is), so
+   changes show up in `git status` like any other.
+2. **Tools -> Board -> esp32 -> ESP32 Dev Module** (the generic board; fits this one).
+3. **Tools -> Port ->** the `/dev/ttyUSB` that appears when the board is plugged in
+   (`/dev/ttyUSB0` if it's the only USB-serial device).
+4. **Upload** (the -> arrow button, second from the left). It compiles, then flashes: `Connecting...`,
+   `Writing at 0x...` up to 100 %, `Hard resetting via RTS pin...`.
+5. Check: **Tools -> Serial Monitor**, set to **115200 baud**. Type `?`, Enter ->
+   `laser_esp32 off`. Type `1`, Enter -> `laser_esp32 on`, then `laser_esp32 off: timeout`
+   200 ms later (and a blink of the blue LED). Close the Serial Monitor afterwards: while it's
+   open it holds the port.
+
+Linux only lets members of the `dialout` group open serial ports: if Upload says
+`Permission denied`, run `sudo usermod -aG dialout jacob` in a terminal, then log out and
+back in.
+
+The port name: `/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0`
+is what most CP2102 boards show (`0001` is the serial number they all report): the laser
+driver uses it by default. Check with `ls -l /dev/serial/by-id/` with the board plugged in.
+If yours differs, pass it to the launch files (`port:=...` / `laser_port:=...`). The
+container may open it because of the `c 188:* rmw` rule (188 = USB-serial devices).
 
 ### Software
 
 `laser_driver` (C++ node `laser_node`, node name `laser`), started by `laser.launch.py` and
 `all.launch.py`:
 
-- On start it claims GPIO line **`PG.06`** (= header pin 32) as an output **at 0 = off**,
-  in one step, so it can't glitch on.
+- On start it opens the ESP32's port and checks the firmware answers (it sends `0?` and
+  waits up to 3 s for a `laser_esp32 ...` line). Something else on that port, or no answer:
+  it stops with an error instead of running.
 - `/laser/enable` (`std_msgs/Bool`): `true` turns the laser on, `false` off.
 - **Dead-man rule:** `true` only lasts `timeout_ms` (200 ms). Whoever wants it on has to keep
   saying so (the tracker: every frame while it has a lock). If that program crashes, hangs,
   or its messages stop (Wi-Fi), the laser goes off by itself within ~220 ms.
-- `/laser/state` (`std_msgs/Bool`): what the pin is actually doing, on every change; a
+- It sends the ESP32 a `1` every 20 ms while the laser should be on (and `0` while not),
+  which keeps the ESP32's own 200 ms timer topped up. So a crash of this node, or the USB
+  cable coming out, also ends with the laser off.
+- `/laser/state` (`std_msgs/Bool`): what the ESP32 reports its pin doing, on every change; a
   subscriber that starts later still gets the latest value.
-- On Ctrl+C it sets the pin low, then releases it.
-- It talks to the kernel's GPIO device directly (`/dev/gpiochip*`, the same interface
-  libgpiod uses), so it needs no GPIO library. The container may open those devices because
-  of the `c 254:* rmw` rule in `docker-compose.yml`.
+- On Ctrl+C it sends `0`.
 
 Try it (Orin, with `all.launch.py` or `laser.launch.py` running):
 
@@ -388,12 +448,10 @@ off within ~0.2 s (the driver logs `no enable=true for 200 ms: laser off`). Watc
 
 ### Not verified yet
 
-- **What pin 32 does when no program holds it**: at boot, before the driver starts, after it
-  exits. The pull-down only wins if the Orin side isn't actively driving the pin high. Check
-  once with a meter on pins 32/30 through a reboot and with the driver stopped: it must stay
-  near 0 V. Until then, keep the **kill switch off** whenever the driver isn't running.
-- Pin 32 under load (100 kohm to ground): should still read >= 3.0 V when on. The header pins
-  pass through a level shifter with weak drive; a MOSFET gate is an easy load, but measure.
+- **The gate while the ESP32 powers up, resets and is flashed**: should stay near 0 V (the
+  pin is an input then, and the pull-down wins). Check once with a meter between the gate
+  and ground: plug the board in, press its EN button, flash it. Until then, keep the **kill
+  switch off** whenever the driver isn't running.
 - Turn-on time of the laser module (its internal driver ramps up): matters for the
   blink-on-alternate-frames idea for finding the dot in the camera image.
 
@@ -401,10 +459,34 @@ off within ~0.2 s (the driver logs `no enable=true for 200 ms: laser off`). Watc
 
 | Symptom | Cause / fix |
 |---|---|
-| `no GPIO line named PG.06; could not open: /dev/gpiochip0 (Operation not permitted) ...` | the container isn't allowed the GPIO devices: the `c 254:* rmw` number doesn't match `ls -l /dev/gpiochip0` on the host, or the container wasn't recreated |
-| `no GPIO line named PG.06` (no "could not open" part) | not on the Orin (the laptop has no such pin: `all.launch.py laser:=false` there), or the name differs on this JetPack: `sudo gpioinfo \| grep PG` on the host |
-| `cannot claim PG.06 ...: Device or resource busy` | something else holds the pin, e.g. a `gpioset` still running in another terminal |
+| `cannot open /dev/serial/by-id/usb-Silicon_Labs_...: No such file or directory` | board not plugged in; a charge-only USB cable (the board's LED lights but no `ttyUSB` appears: use a data cable); or a board with another name. The message lists what is plugged in: pass the right name as `port:=...` (`laser_port:=...` with `all.launch.py`) |
+| `cannot open ...: Operation not permitted` | the container isn't allowed the device: the `c 188:* rmw` rule is missing, or the container wasn't recreated after adding it |
+| `no answer from the laser ESP32 ... within 3 s` | firmware not flashed, or that port is another device: see `Received instead:` in the message. Also: a serial monitor (e.g. the Arduino IDE's) still open on the port takes the replies; close it |
+| `lost the laser ESP32 ... (Input/output error)` | the USB cable came out (or the board reset hard). The laser is off; plug it back in and start the driver again |
+| `the ESP32 switched the laser off by itself` | its 200 ms ran out between two `1`s: USB stalled or the node didn't get CPU time. Once is harmless; often = look at the Orin's load |
+| `the ESP32 restarted` | power dip (USB port), its EN button, or a reset over USB. It comes back with the laser off |
 | laser flickers off while you publish `true` | messages arriving more than 200 ms apart (Wi-Fi from the laptop); publish on the Orin, raise `-r`, or raise `timeout_ms` |
+| Upload: `Permission denied` on the port | your laptop user isn't in `dialout` yet: `sudo usermod -aG dialout jacob`, then log out and in |
+| Upload: stuck at `Connecting....`, then fails | hold the board's **BOOT** button until writing starts (some boards' automatic reset is too slow) |
+| Upload: port busy | the Serial Monitor (or another program) has the port open: close it |
+| compile errors with the esp32 core 4.x | not seen yet (the sketch only uses basic pin and serial calls); if it happens, pick 3.3.13 in the Boards Manager's version box and install that |
+
+### Why not an Orin header pin
+
+The first version drove the gate from Orin header pin 32 (`PG.06`) through the Linux GPIO
+device. On our Orin (JetPack 7, L4T R39.2.1) that pin can't drive the MOSFET:
+
+- **Output disabled by default.** All header GPIOs come up as inputs: pin 32's pinmux register
+  (`0x02434080`) reads `0x55`, whose bit 4 ("tristate") disconnects the output driver. Linux
+  could set the line high all it wanted; the pin stayed at 0 V. Writing `0x45`
+  (`sudo busybox devmem 0x02434080 32 0x45`) clears that bit, until the next reboot.
+- **Too weak once enabled.** The header pins pass through a 1.8 V <-> 3.3 V level shifter
+  (the same parts as in "Why not the header UART"). Pin 32 read ~1.5 V at the gate with the
+  100 kohm pull-down, 3.29 V with 1 Mohm, but fell back to ~1.5 V as soon as the laser was
+  connected: when the MOSFET starts switching, its drain swing pulls on the gate through the
+  MOSFET's internal capacitance, and the pin can't push back.
+- **The circuit was fine:** 3.3 V from header pin 1 (a power pin, stiff) on the 100 ohm
+  turned the laser on. An ESP32 output pin is just as stiff for this load.
 
 ---
 

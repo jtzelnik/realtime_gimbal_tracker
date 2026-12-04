@@ -9,7 +9,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 
-add_executable(laser_node src/laser_node.cpp src/gpio_line.cpp)
+add_executable(laser_node src/laser_node.cpp src/esp32_link.cpp)
 target_include_directories(laser_node PRIVATE include)
 ament_target_dependencies(laser_node rclcpp std_msgs)
 # lib/<package>/ is where `ros2 run` and launch files look for a package's executables

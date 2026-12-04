@@ -30,8 +30,9 @@ ros2_ws/                          the ROS 2 workspace (robot + camera packages)
   src/pan_tilt_bringup/             ALL launch files + config: home, sliders, oak, tfmini, laser, all, view
   src/pan_tilt_tools/               Python nodes: homing (startup move to zero) + slider GUI
   src/tfmini_driver/                C++ node reading the TFmini Plus lidar -> /tfmini/range
-  src/laser_driver/                 C++ node switching the laser via a GPIO pin (/laser/enable)
+  src/laser_driver/                 C++ node switching the laser through the ESP32 (/laser/enable)
   README.md                         robot details: calibration, commissioning, frames
+firmware/laser_esp32/             ESP32 sketch that switches the laser; flashed from the laptop host
 models/                           (not in git) model weights, mounted into the container
 ```
 
@@ -55,8 +56,8 @@ Things worth knowing because they explain most of the weird stuff:
   uses to pass big messages like images between processes.
 - **All of `/dev` is mounted**, but the container may only open what
   `device_cgroup_rules` allows: USB devices (189, the OAK), `ttyACM*` (166, the Waveshare
-  servo board), `ttyUSB*` (188, USB-serial adapters: the TFmini's FTDI cable), `gpiochip*`
-  (254, GPIO controllers: the laser's on/off pin).
+  servo board), `ttyUSB*` (188, USB-serial adapters: the TFmini's FTDI cable and the laser's
+  ESP32).
   The numbers are device *major numbers*, the first of the two numbers `ls -l /dev/...`
   prints for a device; one major covers a whole kind of device. Mounting all of `/dev` means devices plugged in *after* the
   container starts still show up, and the container starts fine with nothing plugged in.
@@ -141,7 +142,7 @@ Every launch file lives in `pan_tilt_bringup`:
 | Motors + homing | `ros2 launch pan_tilt_bringup home.launch.py` | opens `/dev/ttyACM0`, holds the current pose, torque on, then smoothly moves both axes to 0 and reports `READY`. Add `show_rviz:=false` on a headless Orin |
 | Slider GUI | `ros2 launch pan_tilt_bringup sliders.launch.py` | needs `home.launch.py` running; start it after `READY` |
 | Camera | `ros2 launch pan_tilt_bringup oak.launch.py` | run next to `home` or `view` so the camera frames attach to the robot |
-| Laser | `ros2 launch pan_tilt_bringup laser.launch.py` | holds the laser off; on only while something keeps publishing `true` on `/laser/enable` (dead-man, 200 ms). Orin only. Circuit, safety, test: `ros2_ws/README.md`, "Laser" |
+| Laser | `ros2 launch pan_tilt_bringup laser.launch.py` | holds the laser off; on only while something keeps publishing `true` on `/laser/enable` (dead-man, 200 ms), through the ESP32 on USB. Wherever the ESP32 is plugged in (the Orin). Circuit, flashing, safety, test: `ros2_ws/README.md`, "Laser" |
 | Lidar | `ros2 launch pan_tilt_bringup tfmini.launch.py` | TFmini through its FTDI USB cable -> `/tfmini/range`, ~100 Hz. Wiring and checks: `ros2_ws/README.md`, "TFmini" |
 | Model + fake joint sliders, **no motors** | `ros2 launch pan_tilt_bringup view.launch.py` | safe anytime; for checking the model before powering servos. RViz Fixed Frame = `root` |
 
@@ -293,8 +294,10 @@ root -> base_link -> yaw_link -> pitch_link -> oak_link -+- oak_rgb_optical_fram
 - [x] TFmini lidar driver (`tfmini_driver`, reads only; see `ros2_ws/README.md`)
 - [ ] TFmini at 1000 Hz: raise the sensor's baud rate, then its frame rate (driver needs to
       send commands for that)
-- [ ] Laser pin 32: measure what it does with no program holding it (through a reboot, and with
-      the driver stopped); must stay ~0 V. Until then, kill switch off when the driver isn't up
+- [x] Laser on/off through an ESP32 on USB (the Orin's header pin 32 can't drive the MOSFET:
+      `ros2_ws/README.md`, "Why not an Orin header pin")
+- [ ] Laser: meter on the gate while the ESP32 powers up, resets (EN button) and is flashed;
+      must stay ~0 V. Until then, kill switch off whenever the laser driver isn't up
 - [ ] Laser checkbox in the slider GUI (publishes `/laser/enable` while ticked), for aiming by hand
 - [ ] Orin header UART (pins 8/10): receive pin held low on JetPack 7, so the TFmini uses a
       USB cable for now; recheck after JetPack updates (`ros2_ws/README.md`, "Why not the
