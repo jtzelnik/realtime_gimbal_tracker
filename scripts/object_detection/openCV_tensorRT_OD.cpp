@@ -22,6 +22,13 @@
 #include <memory>
 #include <vector>
 
+//  Custom Deleter for RAII on GPU buffer pointers
+struct CudaDeleter {
+    void operator()(void* ptr) const noexcept {
+        cudaFree(ptr);
+    }
+};
+
 // TensorRT requires a logger. Print warnings and errors only.
 class Logger : public nvinfer1::ILogger {
     void log(Severity s, const char* msg) noexcept override {
@@ -52,14 +59,37 @@ int main(int argc, char** argv) {
 
     // ---------------------------------------------------------------- 1. load engine
     // The .engine is compiled for THIS GPU and THIS TensorRT version (11.5).
-    std::ifstream file(argv[1], std::ios::binary);
-    if (!file) { std::cerr << "cannot open " << argv[1] << "\n"; return 1; }
-    std::vector<char> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        // create stream buffer object pointing to serialized tensorRT engine
+        // ate positions the stream at the end of the file
+    std::ifstream engineFile(argv[1], std::ios::binary | std::ios::ate);
+        // make sure buffer properly established
+    if (!engineFile) {std::cerr << "cannot open file: " << argv[1] << "\n"; return 1;}
+        // get the size of the file from the position of the last byte
+    const auto fsize = engineFile.tellg();
+    if (fsize <= 0) {std::cerr << "File empty: " << argv[1] << "\n"; return 1;}
+        // initialize the vector to the size of the engine file
+    std::vector<char> engineData(fsize);
+        // set the stream to the beggining of the file
+    engineFile.seekg(0, std::ios::beg);
+        // read fsize bytes into the vector's data buffer
+    if (!engineFile.read(engineData.data(), fsize)) {std::cerr << "Error reading file: " << argv[1] << "\n"; return 1;}
 
-    Logger logger;
+    Logger logger{};
+        // create a unique pointer to a runtime object interface (IRuntime is the interface for TensorRT runtime)
+            // construct inference runtime object which logs to nvinfer::ILogger::Logger
+            // interact with the runtime object via IRuntime interface
     std::unique_ptr<nvinfer1::IRuntime> runtime(nvinfer1::createInferRuntime(logger));
-    std::unique_ptr<nvinfer1::ICudaEngine> engine(runtime->deserializeCudaEngine(data.data(), data.size()));
+        // create a pointer to a CUDA inference engine interface
+            // deserialize the cuda engine through the runtime inference object 
+                // Holds weights, in/out specifications, selected tactics, execution structure.
+    std::unique_ptr<nvinfer1::ICudaEngine> engine(runtime->deserializeCudaEngine(engineData.data(), engineData.size()));
+        // Check for error state
     if (!engine) { std::cerr << "engine load failed\n"; return 1; }
+        // create an Execution context
+            // created from CUDA inference engine interface
+                // stores mutable state and interface required to execute the network
+                // intermediate activations, runtime tensor dimensions, tensor memory addresses, execution-specific state.
+                // can have multiple contexts from the same engine
     std::unique_ptr<nvinfer1::IExecutionContext> context(engine->createExecutionContext());
 
     // ---------------------------------------------------------------- 2. find tensors
@@ -86,33 +116,70 @@ int main(int argc, char** argv) {
               << ", output " << outName << " " << rows << "x" << cols << "\n";
 
     // ---------------------------------------------------------------- 3. GPU memory
+    //  Calculate memory requirements
+        //  Only need to allocate memory for data exchange with the inference engine (input & output)
+        //  cast to 8 bit to avoid overflow
     const size_t inBytes  = size_t(3) * inH * inW * sizeof(float);
     const size_t outBytes = size_t(rows) * cols * sizeof(float);
-    void* dIn = nullptr;
-    void* dOut = nullptr;
-    cudaMalloc(&dIn, inBytes);
-    cudaMalloc(&dOut, outBytes);
-    context->setTensorAddress(inName, dIn);     // "input tensor lives here"
-    context->setTensorAddress(outName, dOut);   // "write output here"
+
+    //  Declare memory pointers
+    void* dIn{nullptr};
+    void* dOut{nullptr};
+    
+    //  Allocate GPU memory
+        //  The CUDA Runtime API will point dIn/dOut to allocated shared cpu/gpu buffer
+    if (cudaMalloc(&dIn, inBytes) != cudaSuccess) {std::cerr << "Input allocation failed\n";return 1;}
+    // When input goes out of scope, its destructor invokes
+    // the CudaDeleter object's operator() on the managed pointer.
+    std::unique_ptr<void, CudaDeleter> input(dIn);
+    // ownership has been transferred to input. clear dIn to avoid accidental use or double freeing
+    dIn = nullptr;
+
+    if (cudaMalloc(&dOut, outBytes) != cudaSuccess) {std::cerr << "Output allocation failed\n";return 1;}
+    std::unique_ptr<void, CudaDeleter> output(dOut);
+    dOut = nullptr;
+    
+    //  associate input/output tensors with allocated GPU buffers
+    context->setTensorAddress(inName, input.get());
+    context->setTensorAddress(outName, output.get());
+    //  Instantiate stream handle (CUDA type)
+        //  CUDA stream represents and ordered squence of operations submitted for GPU execution
     cudaStream_t stream;
+    //  Create CUDA stream, store handle in stream
     cudaStreamCreate(&stream);
+    //  Allocate CPU output memory
+        //  Used to retreive the output tensor from GPU buffer
     std::vector<float> out(size_t(rows) * cols);   // CPU copy of the output
 
     // ---------------------------------------------------------------- 4. video in/out
+    //  Instantiate video reader object with path to input video
     cv::VideoCapture cap(argv[2]);
     if (!cap.isOpened()) { std::cerr << "cannot open " << argv[2] << "\n"; return 1; }
+    //  Get original video dimensions
+        // CAP_PROP_FRAME_WIDTH enumerates what to return from .get
+        //  .get returns double
     const int W = int(cap.get(cv::CAP_PROP_FRAME_WIDTH));
     const int H = int(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
+    //  Get original video framerate, could be a fractional value
     double fps = cap.get(cv::CAP_PROP_FPS);
+    //  Default to 30
     if (fps <= 0) fps = 30;
+    //  VideoWriter encodes and writes video frames to files
+        //  writer(output file name, video codec ID, output video playback frame rate(not inference loop), output frame dimensions)
+        //  fourcc : four character code mp4v or MPEG-4 Part 2
     cv::VideoWriter writer(argv[3], cv::VideoWriter::fourcc('m', 'p', '4', 'v'), fps, cv::Size(W, H));
     if (!writer.isOpened()) { std::cerr << "cannot open writer " << argv[3] << "\n"; return 1; }
 
     // ---------------------------------------------------------------- 5. frame loop
+    //  matrix object to store current video frame
     cv::Mat frame;
+    // counter for processed frames
     int n = 0;
+    //  store the starting time of the entire processing loop
     auto start = std::chrono::steady_clock::now();
+    //  read/decode next frame from VideoCapture object, return true if successful
     while (cap.read(frame)) {
+        //  record start time of processing current frame
         auto t0 = std::chrono::steady_clock::now();
 
         // --- preprocess: letterbox = resize keeping aspect ratio, pad with gray 114
@@ -123,37 +190,59 @@ int main(int argc, char** argv) {
         cv::resize(frame, resized, cv::Size(newW, newH));
         cv::copyMakeBorder(resized, boxed, padY, inH - newH - padY, padX, inW - newW - padX,
                            cv::BORDER_CONSTANT, cv::Scalar(114, 114, 114));
-        // blobFromImage: pixels/255, BGR->RGB, HWC->CHW. Result is 1x3x640x640 float.
+        
+        //  Convert the image into a network input tensor
+            // blobFromImage: pixels/255, BGR->RGB, HWC->CHW. Result is 1x3x640x640 float.
+            // outputs FP32 default, rearranges layout from HWC interleaved to NCHW planar
         cv::Mat blob = cv::dnn::blobFromImage(boxed, 1.0 / 255.0, cv::Size(), cv::Scalar(), true, false);
 
         // --- inference: copy in, run, copy out (all queued on one stream, in order)
-        cudaMemcpyAsync(dIn, blob.ptr<float>(), inBytes, cudaMemcpyHostToDevice, stream);
+        //  copy preprocessed image from host memory into allovated device input buffer
+        cudaMemcpyAsync(input.get(), blob.ptr<float>(), inBytes, cudaMemcpyHostToDevice, stream);
+        //  submits the neural network inference operations to the CUDA stream
         context->enqueueV3(stream);
-        cudaMemcpyAsync(out.data(), dOut, outBytes, cudaMemcpyDeviceToHost, stream);
+        //  submit the operation that copies the inference output back to CPU accessible memory
+        cudaMemcpyAsync(out.data(), output.get(), outBytes, cudaMemcpyDeviceToHost, stream);
+        //  Blocks the calling CPU thread until all previously submitted operations ont he stream have completed
         cudaStreamSynchronize(stream);   // wait until the output is actually here
 
         // --- postprocess: each row = cx,cy,w,h,obj,cls0..cls79 (in 640x640 pixels)
+        //  bounding box coordinates and dimensions
         std::vector<cv::Rect> boxes;
+        //  detection confidence scores
         std::vector<float> scores;
+        //  integer identifiers of predicted classes
         std::vector<int> classIds;
+        //  Iterate through network output (25,200 candidate bounding boxes)
         for (int i = 0; i < rows; ++i) {
+            //  pointer to beginning of current candidate bounding box's 85 attributes
             const float* r = &out[size_t(i) * cols];
+            //  reject candidate if objectness score is below confidence threshold
             if (r[4] < CONF) continue;                          // objectness too low
+            // --- Find the highest-scoring class
+                //  (rows, cols(classes), 32-bit float, address of first class score)
             cv::Mat clsScores(1, cols - 5, CV_32F, (void*)(r + 5));
-            cv::Point best;
+            //  variables for location and value of largest class score
+            cv::Point best; // x and y coords
             double bestScore;
+            //  (search matrix, dont return min, return max, dont return min coords, return max coords)
             cv::minMaxLoc(clsScores, nullptr, &bestScore, nullptr, &best);
+            //  Calculate detection confidence
             float conf = r[4] * float(bestScore);               // obj * class prob
+            //  reject candidates with combined confidence below threshold
             if (conf < CONF) continue;
             // undo the letterbox to get original-frame pixels
             float x = (r[0] - r[2] / 2 - padX) / scale;
             float y = (r[1] - r[3] / 2 - padY) / scale;
+            //  construct cv::Rect in boxes vector
             boxes.emplace_back(int(x), int(y), int(r[2] / scale), int(r[3] / scale));
+            //  append confidence score and predicted class ID's
             scores.push_back(conf);
             classIds.push_back(best.x);
         }
         // NMS: keep the best box among heavily overlapping ones.
         // (Across all classes at once, which is fine for most videos.)
+        //  create a vector for indices of surviving bounding boxes
         std::vector<int> keep;
         cv::dnn::NMSBoxes(boxes, scores, CONF, IOU, keep);
 
@@ -165,19 +254,24 @@ int main(int argc, char** argv) {
             cv::putText(frame, label, boxes[k].tl() + cv::Point(0, -5),
                         cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 255, 0), 1);
         }
+        // Calculate per=frame processing time
         double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         cv::putText(frame, cv::format("%.1f ms  %.0f FPS", ms, 1000.0 / ms), {10, 25},
                     cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(0, 0, 255), 2);
 
+        // Write the frame
+            //  passes the frame to the video encoder, which encodes and writes it to the output video
         writer.write(frame);
+        // increments frame counter, prints processing time every 100 frames
         if (++n % 100 == 0) std::cout << "frame " << n << "  " << ms << " ms\n";
     }
 
+    // Caclulate overall throughput
+    //  calculate elapsed time of the entire frame-processing loop in seconds
     double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    //  print number of processed frames, average overall throughput, and output filename
     std::cout << n << " frames, " << n / secs << " FPS overall -> " << argv[3] << "\n";
 
-    cudaFree(dIn);
-    cudaFree(dOut);
     cudaStreamDestroy(stream);
     return 0;
 }
