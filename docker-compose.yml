@@ -63,6 +63,7 @@ services:
      - ./ros2_ws:/app/ros2_ws
       # Development Script folder
      - ./scripts:/app/scripts
+     - .:/app
       # exposes the host's device nodes to the container (includes /dev/bus/usb for the OAK)
       #  the whole /dev, not single devices, so hardware plugged in after the container
       #  starts still shows up (the servo board appears as /dev/ttyACM0 when connected),
