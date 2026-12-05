@@ -16,6 +16,9 @@ __pycache__/
 # Generated results
 runs/
 
+#videos
+*.mp4
+
 # CMake / colcon build output (machine- and architecture-specific: build on each machine)
 build/
 install/

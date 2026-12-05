@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.18)
 project(yolo_trt LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_CXX_STANDARD 17)
 if(NOT CMAKE_BUILD_TYPE)

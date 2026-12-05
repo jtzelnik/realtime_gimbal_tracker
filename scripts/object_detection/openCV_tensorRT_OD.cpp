@@ -252,7 +252,7 @@ int main(int argc, char** argv) {
             std::string label = std::string(kNames[classIds[k] % 80]) + " " +
                                 cv::format("%.2f", scores[k]);
             cv::putText(frame, label, boxes[k].tl() + cv::Point(0, -5),
-                        cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 255, 0), 1);
+                        cv::FONT_HERSHEY_SIMPLEX, 1, cv::Scalar(0, 255, 0), 1);
         }
         // Calculate per=frame processing time
         double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
