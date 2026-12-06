@@ -177,6 +177,7 @@ int main(int argc, char** argv) {
     const int blobDims[4] = {1, 3, inH, inW};
     cv::Mat blob(4, blobDims, CV_32F, hostInput.get());
 
+    
     // ---------------------------------------------------------------- 4. video in/out
     //  Instantiate video reader object with path to input video
     cv::VideoCapture cap(argv[2]);
