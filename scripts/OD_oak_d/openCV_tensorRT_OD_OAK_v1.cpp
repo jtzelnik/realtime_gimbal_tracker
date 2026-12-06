@@ -225,11 +225,9 @@ int main(int argc, char** argv) {
     dai::Pipeline pipeline;
 
     // Create camera nodes
-    auto left = pipeline.create<dai::node::Camera>()
-        ->build(dai::CameraBoardSocket::CAM_B);
+    auto left = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_B);
 
-    auto right = pipeline.create<dai::node::Camera>()
-        ->build(dai::CameraBoardSocket::CAM_C);
+    auto right = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_C);
 
     // Request monochrome camera outputs
     auto leftOut = left->requestOutput(
@@ -260,7 +258,8 @@ int main(int argc, char** argv) {
 
     // Create host output queue
     auto leftQueue = stereo->rectifiedLeft.createOutputQueue(
-        1, false
+        1,      // max queue depth of one
+        false   // dont block when full
     );
 
     // Start executing the pipeline
@@ -294,16 +293,16 @@ int main(int argc, char** argv) {
         /******************************************/
 
         auto packet = wait
-            ? leftQueue->get<dai::ImgFrame>()
-            : leftQueue->tryGet<dai::ImgFrame>();
+            ? leftQueue->get<dai::ImgFrame>()       // block until new frame available
+            : leftQueue->tryGet<dai::ImgFrame>();   // get frame if available, if not nullptr
 
-        if (!packet) {
-            nvtxRangePop();
-            return false;
+        if (!packet) {          // if queue returned nullptr
+            nvtxRangePop();     
+            return false;       // nextReady = false
         }
 
-        timestamps[slot] = packet->getTimestamp();
-        sequenceNumbers[slot] = packet->getSequenceNum();
+        timestamps[slot] = packet->getTimestamp();          
+        sequenceNumbers[slot] = packet->getSequenceNum();   
 
         frames[slot] = packet->getCvFrame();
 
