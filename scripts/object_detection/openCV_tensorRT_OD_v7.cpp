@@ -441,7 +441,7 @@ int main(int argc, char** argv) {
 
         // Write the frame
             //  passes the frame to the video encoder, which encodes and writes it to the output video
-        writer.write(frame);
+        //writer.write(frame);
 
         /******************************************/
         nvtxRangePop(); // pop video write
