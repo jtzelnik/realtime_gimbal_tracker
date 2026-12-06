@@ -219,7 +219,7 @@ int main(int argc, char** argv) {
 
     constexpr int W = 1280;
     constexpr int H = 800;
-    constexpr float fps = 60.0f;
+    constexpr float fps = 30.0f;
 
     // Create DepthAI pipeline
     dai::Pipeline pipeline;
