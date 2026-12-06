@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.18)
+cmake_minimum_required(VERSION 3.25)
 project(yolo_trt LANGUAGES CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -14,6 +14,11 @@ find_package(CUDAToolkit REQUIRED)     # gives target CUDA::cudart
 find_path(TRT_INCLUDE NvInfer.h HINTS /usr/include/aarch64-linux-gnu /usr/include)
 find_library(TRT_LIB nvinfer HINTS /usr/lib/aarch64-linux-gnu)
 
-add_executable(yolo_trt openCV_tensorRT_OD_v2.cpp)
+add_executable(yolo_trt openCV_tensorRT_OD_v4.cpp)
 target_include_directories(yolo_trt PRIVATE ${TRT_INCLUDE} ${OpenCV_INCLUDE_DIRS})
-target_link_libraries(yolo_trt PRIVATE ${TRT_LIB} CUDA::cudart ${OpenCV_LIBS})
+target_link_libraries(yolo_trt PRIVATE
+      ${TRT_LIB}
+      CUDA::cudart
+      ${OpenCV_LIBS}
+      CUDA::nvtx3
+)
