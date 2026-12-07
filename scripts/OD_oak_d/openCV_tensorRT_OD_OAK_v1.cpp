@@ -174,6 +174,8 @@ int main(int argc, char** argv) {
         // Two host input buffers and blobs so preprocessing can be done on the next frame while one is inferencing
     std::unique_ptr<float[], CudaHostDeleter> hostInput[2];
 
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
     cv::Mat blobs[2];
     cv::Mat frames[2];
 
@@ -189,6 +191,7 @@ int main(int argc, char** argv) {
         // point the blob to the pinned host input buffer allocation
         blobs[i] = cv::Mat(4, blobDims, CV_32F, hostInput[i].get());
     }
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     // ---------------------------------------------------------------- 3.5. CUDA inference graph
     cudaGraph_t graph = nullptr;

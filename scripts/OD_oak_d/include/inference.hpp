@@ -50,6 +50,7 @@ namespace perception {
         std::unique_ptr<void, CudaDeleter> deviceInput_{};
         std::unique_ptr<void, CudaDeleter> deviceOutput_{};
         std::unique_ptr<float[], CudaHostDeleter> hostOutput_{};
+        std::unique_ptr<float[], CudaHostDeleter> hostInput_[2]{};
         cudaGraphExec_t graphExec_{};
         cudaStream_t stream_{};
         size_t inBytes_{};

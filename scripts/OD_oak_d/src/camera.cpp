@@ -3,9 +3,6 @@
 
 perception::OAK_D::OAK_D(){
 
-    // Create DepthAI pipeline
-    dai::Pipeline pipeline_;
-
     // Create camera nodes
     auto left = pipeline_.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_B);
 
@@ -39,7 +36,7 @@ perception::OAK_D::OAK_D(){
     stereo->setExtendedDisparity(false);
 
     // Create host output queue
-    auto leftQueue_ = stereo->rectifiedLeft.createOutputQueue(
+    leftQueue_ = stereo->rectifiedLeft.createOutputQueue(
         1,      // max queue depth of one
         false   // dont block when full
     );

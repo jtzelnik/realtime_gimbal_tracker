@@ -15,11 +15,11 @@ namespace perception{
         
 
         private:
+        // Create DepthAI pipeline
         dai::Pipeline pipeline_;
         std::shared_ptr<dai::MessageQueue> leftQueue_;
         const int camW_{1280};
         const int camH_{800};
         const float fps_{30.0f};
-
     };
 }

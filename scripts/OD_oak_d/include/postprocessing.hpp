@@ -21,7 +21,7 @@ namespace perception{
         //  create a vector for indices of surviving bounding boxes
         std::vector<int> keep_;
         float CONF_{}, IOU_{};
-        static constexpr char* kNames_[80] = {
+        static constexpr const char* kNames_[] = {
         "person","bicycle","car","motorcycle","airplane","bus","train","truck","boat",
         "traffic light","fire hydrant","stop sign","parking meter","bench","bird","cat",
         "dog","horse","sheep","cow","elephant","bear","zebra","giraffe","backpack",

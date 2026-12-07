@@ -1,4 +1,4 @@
-#define DEPTHAI_HAVE_OPENCV_SUPPORT
+//#define DEPTHAI_HAVE_OPENCV_SUPPORT
 #include <preprocessing.hpp>
 #include <algorithm>    //std::min
 #include <nvtx3/nvToolsExt.h>
@@ -16,6 +16,8 @@ perception::Preprocessing::Preprocessing(int camW, int camH, int netInW, int net
 }
 
 bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, const std::shared_ptr<dai::MessageQueue>& leftQueue,  bool wait) {
+
+    if (!leftQueue) throw std::runtime_error("Camera queue is uninitialized");
 
     /******************************************/
     nvtxRangePushA(wait ? "OAK Blocking Read" : "OAK Nonblocking Read");

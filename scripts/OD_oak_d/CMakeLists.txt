@@ -24,15 +24,10 @@ add_executable(yolo_trt
   src/preprocessing.cpp
   src/postprocessing.cpp)
 
-target_compile_definitions(yolo_trt PRIVATE
-    DEPTHAI_HAVE_OPENCV_SUPPORT
-)
-
 target_include_directories(yolo_trt PRIVATE 
   ${TRT_INCLUDE} ${OpenCV_INCLUDE_DIRS}
   ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
-
 
 target_link_libraries(yolo_trt PRIVATE
       ${TRT_LIB}
@@ -41,3 +36,5 @@ target_link_libraries(yolo_trt PRIVATE
       CUDA::nvtx3
       depthai_v3::core
 )
+
+target_compile_options(yolo_trt PRIVATE -Wno-psabi)

@@ -64,7 +64,7 @@ void perception::Inference::loadEngine(const char* enginePath)
             // deserialize the cuda engine through the runtime inference object 
                 // Holds weights, in/out specifications, selected tactics, execution structure.
     engine_.reset(runtime_->deserializeCudaEngine(engineData.data(), engineData.size()));
-    if (!engine_) throw std::runtime_error(std::string("Engine load failed:") + enginePath);
+    if (!engine_) throw std::runtime_error(std::string("Engine load failed: ") + enginePath);
 
         // create an Execution context
             // created from CUDA inference engine interface
@@ -123,7 +123,7 @@ void perception::Inference::allocateMemory(perception::FrameBuffer(&buffers)[2])
     deviceOutput_.reset(dOut);
     dOut = nullptr;
     
-    //  associate input/output tensors with allocated GPU buffers
+    // associate input/output tensors with allocated GPU buffers
     context_->setTensorAddress(inName, deviceInput_.get());
     context_->setTensorAddress(outName, deviceOutput_.get());
 
@@ -143,7 +143,6 @@ void perception::Inference::allocateMemory(perception::FrameBuffer(&buffers)[2])
 
     // Allocate pinned memory input
         // Two host input buffers and blobs so preprocessing can be done on the next frame while one is inferencing
-    std::unique_ptr<float[], CudaHostDeleter> hostInput[2];
 
     const int blobDims[4] = {netInBatch_, netInChannels_, netInH_, netInW_};
 
@@ -152,11 +151,10 @@ void perception::Inference::allocateMemory(perception::FrameBuffer(&buffers)[2])
 
         if (cudaMallocHost(&hIn, inBytes_) != cudaSuccess) throw std::runtime_error("Pinned input allocation failed");
 
-        hostInput[i].reset(static_cast<float*>(hIn));
-        hIn = nullptr;
+        hostInput_[i].reset(static_cast<float*>(hIn));
 
         // point the blob to the pinned host input buffer allocation
-        buffers[i].blob = cv::Mat(4, blobDims, CV_32F, hostInput[i].get());
+        buffers[i].blob = cv::Mat(4, blobDims, CV_32F, hostInput_[i].get());
     }
 }
 

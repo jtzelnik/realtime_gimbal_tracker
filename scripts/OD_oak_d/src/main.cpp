@@ -4,10 +4,11 @@
 #include "postprocessing.hpp"
 #include "frame_buffer.hpp"
 
-#include <opencv2/opencv.hpp>   // OpenCV 
+#include <opencv2/core.hpp>   // OpenCV 
 #include <nvtx3/nvToolsExt.h>
 
 #include <iostream> //std::cerr
+#include <chrono>
 
 int main(int argc, char** argv) {
     if (argc < 2){
@@ -20,7 +21,7 @@ int main(int argc, char** argv) {
 
     perception::FrameBuffer buffers[2];
 
-    perception::Inference inference{argv[0], buffers};
+    perception::Inference inference{argv[1], buffers};
     
     perception::OAK_D oak_d;
 
