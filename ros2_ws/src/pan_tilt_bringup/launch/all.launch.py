@@ -22,6 +22,7 @@ from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
+from launch_ros.actions import Node
 
 PASS_THROUGH = {
     'serial_port': '/dev/ttyACM0',
@@ -57,13 +58,39 @@ def generate_launch_description():
     home_args = {k: LaunchConfiguration(k) for k in PASS_THROUGH}
     home_args['start_sliders'] = LaunchConfiguration('sliders')
     return LaunchDescription(args + [
-        IncludeLaunchDescription(launch_file('home.launch.py'),
-                                 launch_arguments=home_args.items()),
-        IncludeLaunchDescription(launch_file('oak.launch.py')),
-        IncludeLaunchDescription(launch_file('tfmini.launch.py'),
-                                 launch_arguments={'port': LaunchConfiguration('tfmini_port')}.items(),
-                                 condition=IfCondition(LaunchConfiguration('tfmini'))),
-        IncludeLaunchDescription(launch_file('laser.launch.py'),
-                                 launch_arguments={'port': LaunchConfiguration('laser_port')}.items(),
-                                 condition=IfCondition(LaunchConfiguration('laser'))),
-    ])
+    IncludeLaunchDescription(
+        launch_file('home.launch.py'),
+        launch_arguments=home_args.items()
+    ),
+
+    # IncludeLaunchDescription(launch_file('oak.launch.py')),
+
+    IncludeLaunchDescription(
+        launch_file('tfmini.launch.py'),
+        launch_arguments={
+            'port': LaunchConfiguration('tfmini_port')
+        }.items(),
+        condition=IfCondition(LaunchConfiguration('tfmini'))
+    ),
+
+    IncludeLaunchDescription(
+        launch_file('laser.launch.py'),
+        launch_arguments={
+            'port': LaunchConfiguration('laser_port')
+        }.items(),
+        condition=IfCondition(LaunchConfiguration('laser'))
+    ),
+
+    Node(
+        package="pan_tilt_perception",
+        executable="perception_node",
+        name="perception_node",
+        output="screen",
+        parameters=[{
+            "engine_path": "/app/models/yolov5s.engine",
+            "frame_id": "oak_left_optical_frame",
+            "confidence_threshold": 0.25,
+            "iou_threshold": 0.45,
+        }],
+    ),
+])

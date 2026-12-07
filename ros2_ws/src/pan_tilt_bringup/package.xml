@@ -19,6 +19,7 @@
   <exec_depend>depthai_ros_driver_v3</exec_depend>
   <exec_depend>tfmini_driver</exec_depend>
   <exec_depend>laser_driver</exec_depend>
+  <exec_depend>pan_tilt_perception</exec_depend>
   <exec_depend>xacro</exec_depend><exec_depend>rviz2</exec_depend>
   <export><build_type>ament_cmake</build_type></export>
 </package>

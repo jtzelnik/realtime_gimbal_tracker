@@ -19,6 +19,10 @@ find_package(OpenCV REQUIRED)
 find_package(CUDAToolkit REQUIRED)
 find_package(depthai_v3 CONFIG REQUIRED)
 find_package(Threads REQUIRED)
+find_package(vision_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(cv_bridge REQUIRED)
 
 # Locate TensorRT headers
 find_path(TRT_INCLUDE NvInfer.h
@@ -65,6 +69,10 @@ target_link_libraries(perception_node PRIVATE
     ${TRT_LIB}
     ${OpenCV_LIBS}
     ${CMAKE_DL_LIBS}
+    ${vision_msgs_TARGETS}
+    ${sensor_msgs_TARGETS}
+    ${std_msgs_TARGETS}
+    cv_bridge::cv_bridge
 )
 
 # Support separate DepthAI OpenCV target, if present

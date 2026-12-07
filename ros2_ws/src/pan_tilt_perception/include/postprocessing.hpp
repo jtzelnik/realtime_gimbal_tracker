@@ -8,6 +8,10 @@ namespace perception{
         void unpackBoxes(const perception::Inference&, const perception::Preprocessing&);
         void NMS(int&, const FrameBuffer&);
         void drawAnnotations(const FrameBuffer&);
+        const std::vector<cv::Rect>& getBoxes() const {return boxes_;}
+        const std::vector<float>& getScores() const {return scores_;}
+        const std::vector<int>& getClassIds() const {return classIds_;}
+        const std::vector<int>& getKeep() const {return keep_;}
 
         private:
         //  bounding box coordinates and dimensions
