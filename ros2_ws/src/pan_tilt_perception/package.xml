@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="3">
+
+    <name>pan_tilt_perception</name>
+    <version>0.0.1</version>
+    <description>Pan-tilt robot perception pipeline</description>
+
+    <maintainer email="jcelniker@gmail.com">jtzelnik</maintainer>
+    <license>TODO</license>
+
+    <buildtool_depend>ament_cmake</buildtool_depend>
+
+    <depend>rclcpp</depend>
+    <depend>depthai_v3</depend>
+    <depend>libopencv-dev</depend>
+
+    <export>
+        <build_type>ament_cmake</build_type>
+    </export>
+
+</package>
