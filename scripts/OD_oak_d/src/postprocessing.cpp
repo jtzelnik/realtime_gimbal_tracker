@@ -6,6 +6,11 @@ perception::Postprocessing::Postprocessing(const float& CONF, const float& IOU){
 }
 
 void perception::Postprocessing::unpackBoxes(const perception::Inference& inference, const perception::Preprocessing& preprocessing){
+        boxes_.clear();
+        scores_.clear();
+        classIds_.clear();
+        keep_.clear();
+
         for (int i = 0; i < inference.getOutRows(); ++i) {
         //  pointer to beginning of current candidate bounding box's 85 attributes
         const float* r = &(inference.getHostOutput())[size_t(i) * inference.getOutCols()];
@@ -35,6 +40,7 @@ void perception::Postprocessing::unpackBoxes(const perception::Inference& infere
 }
 
 void perception::Postprocessing::NMS(int& n, const FrameBuffer& buffer){
+
     cv::dnn::NMSBoxes(boxes_, scores_, CONF_, IOU_, keep_);
 
     if (++n % 60 == 0) {

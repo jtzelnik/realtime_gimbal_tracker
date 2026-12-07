@@ -60,7 +60,6 @@ int main(int argc, char** argv) {
         nvtxRangePop(); // pop prepare next frame
         /******************************************/
         nvtxRangePushA("Synchronization");
-        
 
         cudaStreamSynchronize(inference.getStream());   // wait until the output is actually here
 

@@ -161,7 +161,6 @@ void perception::Inference::allocateMemory(perception::FrameBuffer(&buffers)[2])
 void perception::Inference::createGraph(void){
     // ---------------------------------------------------------------- 3.5. CUDA inference graph
     cudaGraph_t graph = nullptr;
-    cudaGraphExec_t graphExec_ = nullptr;
 
     // Initialize the input buffer for warmup
     cudaMemsetAsync(deviceInput_.get(), 0, inBytes_, stream_);
@@ -186,27 +185,27 @@ void perception::Inference::createGraph(void){
 }
 
 void perception::Inference::infer(const perception::FrameBuffer& buffer){
-
          /******************************************/       
         nvtxRangePushA("HtoD");
 
         // --- inference: copy in, run, copy out (all queued on one stream, in order)
         //  copy preprocessed image from host memory into allocated device input buffer
-        cudaMemcpyAsync(deviceInput_.get(), buffer.blob.ptr<float>(), inBytes_, cudaMemcpyHostToDevice, stream_);
+        if((cudaMemcpyAsync(deviceInput_.get(), buffer.blob.ptr<float>(), inBytes_, cudaMemcpyHostToDevice, stream_))){throw std::runtime_error("Input transfer failed");};
 
         nvtxRangePop(); // pop HtoD
         /******************************************/
         nvtxRangePushA("Graph Launch");
 
-
-        cudaGraphLaunch(graphExec_, stream_);
+        if (!graphExec_) throw std::runtime_error("CUDA graph handle is null");
+        cudaError_t err = cudaGraphLaunch(graphExec_, stream_);
+        if (err != cudaSuccess) throw std::runtime_error(cudaGetErrorString(err));
 
         nvtxRangePop(); // pop graph launch
         /******************************************/
         nvtxRangePushA("DtoH");
 
         //  submit the operation that copies the inference output back to CPU accessible memory
-        cudaMemcpyAsync(hostOutput_.get(), deviceOutput_.get(), outBytes_, cudaMemcpyDeviceToHost, stream_);
+        if((cudaMemcpyAsync(hostOutput_.get(), deviceOutput_.get(), outBytes_, cudaMemcpyDeviceToHost, stream_))){throw std::runtime_error("Input transfer failed");};
         //  Blocks the calling CPU thread until all previously submitted operations ont he stream have completed
 
         nvtxRangePop(); // pop DtoH
