@@ -137,16 +137,16 @@ int main(int argc, char** argv) {
 
             const cv::Mat& frame = buffers[current].frame;
 
-            const std::string encoding =
-                frame.channels() == 1 ? "mono8" : "bgr8";
+            const std::string encoding = frame.channels() == 1 ? "mono8" : "bgr8";
 
-            auto imageMsg = cv_bridge::CvImage(
-                header, encoding, frame).toImageMsg();
+            auto imageMsg = cv_bridge::CvImage( header, encoding, frame).toImageMsg();
 
             imagePub->publish(*imageMsg);
         }
 
         postprocessing.drawAnnotations(buffers[current]);
+
+        auto annotatedPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_annotated", rclcpp::SensorDataQoS());
 
         // Calculate per=frame processing time
         double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
