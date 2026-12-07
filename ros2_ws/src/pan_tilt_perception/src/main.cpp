@@ -85,6 +85,7 @@ int main(int argc, char** argv) {
 
     auto detectionPub = node->create_publisher<vision_msgs::msg::Detection2DArray>("/perception/detections", rclcpp::SensorDataQoS());
     auto imagePub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_rect", rclcpp::SensorDataQoS());
+    auto annotatedPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_annotated", rclcpp::SensorDataQoS());
 
 
     perception::FrameBuffer buffers[2];
@@ -146,7 +147,17 @@ int main(int argc, char** argv) {
 
         postprocessing.drawAnnotations(buffers[current]);
 
-        auto annotatedPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_annotated", rclcpp::SensorDataQoS());
+        if (annotatedPub->get_subscription_count() > 0) {
+            const cv::Mat& frame = buffers[current].frame;
+
+            const std::string encoding =
+                frame.channels() == 1 ? "mono8" : "bgr8";
+
+            auto msg = cv_bridge::CvImage(
+                header, encoding, frame).toImageMsg();
+
+            annotatedPub->publish(*msg);
+        }
 
         // Calculate per=frame processing time
         double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
