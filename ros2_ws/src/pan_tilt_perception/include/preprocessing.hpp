@@ -9,7 +9,7 @@
 namespace perception{
     class Preprocessing{
         public:
-        explicit Preprocessing(int, int, int, int);
+        explicit Preprocessing(perception::FrameBuffer&, int, int, int, int);
         bool prepareFrame(perception::FrameBuffer& ,const std::shared_ptr<dai::MessageQueue>& ,bool);
         const int& getPadX() const {return padX_;}
         const int& getPadY() const {return padY_;}

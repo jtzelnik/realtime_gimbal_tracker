@@ -4,7 +4,7 @@
 #include <nvtx3/nvToolsExt.h>
 #include "frame_buffer.hpp"
 
-perception::Preprocessing::Preprocessing(int camW, int camH, int netInW, int netInH){
+perception::Preprocessing::Preprocessing(perception::FrameBuffer& buffer, int camW, int camH, int netInW, int netInH){
     netInW_ = netInW;
     netInH_ = netInH;
     camW_ = camW;
@@ -13,6 +13,17 @@ perception::Preprocessing::Preprocessing(int camW, int camH, int netInW, int net
     scale_ = std::min(netInW / float(camW), netInH / float(camH));
     boxedW_ = int(camW * scale_), boxedH_ = int(camH * scale_);
     padX_ = (netInW - boxedW_) / 2, padY_ = (netInH - boxedH_) / 2;
+
+    // set up intrinsic matrix of oak-d
+    const auto K = leftFrame->getTransformation().getIntrinsicMatrix();
+
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            buffer.K(i, j) = K[i][j];
+        }
+    }
+
+    std::cout << buffer.K << "\n";
 }
 
 bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, const std::shared_ptr<dai::MessageQueue>& syncQueue,  bool wait) {
@@ -30,14 +41,9 @@ bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, co
     auto leftFrame = packet->get<dai::ImgFrame>("left");
     auto depthFrame = packet->get<dai::ImgFrame>("depth");
 
-const auto dt = std::chrono::duration<double, std::milli>(
-    leftFrame->getTimestamp() - depthFrame->getTimestamp()
-).count();
-
-std::cout
-    << "Left: " << leftFrame->getSequenceNum()
-    << " Depth: " << depthFrame->getSequenceNum()
-    << " dt: " << dt << " ms\n";
+    if (leftFrame->getSequenceNum() != depthFrame->getSequenceNum()) {
+    std::cerr << "Sequence number mismatch\n";
+}
 
     if (!leftFrame || !depthFrame) return false;
 
