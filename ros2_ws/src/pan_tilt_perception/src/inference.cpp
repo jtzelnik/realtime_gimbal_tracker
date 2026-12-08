@@ -115,17 +115,17 @@ void perception::Inference::allocateMemory(perception::FrameBuffer(&buffers)[2])
     if (cudaMalloc(&dIn, inBytes_) != cudaSuccess) throw std::runtime_error("Input allocation failed.");
     // When input goes out of scope, its destructor invokes
     // the CudaDeleter object's operator() on the managed pointer.
-    deviceInput_.reset(dIn);
+    deviceInputPtr_.reset(dIn);
     // ownership has been transferred to input. clear dIn to avoid accidental use or double freeing
     dIn = nullptr;
 
     if (cudaMalloc(&dOut, outBytes_) != cudaSuccess) throw std::runtime_error("Output allocation failed.");
-    deviceOutput_.reset(dOut);
+    deviceOutputPtr_.reset(dOut);
     dOut = nullptr;
     
     // associate input/output tensors with allocated GPU buffers
-    context_->setTensorAddress(inName, deviceInput_.get());
-    context_->setTensorAddress(outName, deviceOutput_.get());
+    context_->setTensorAddress(inName, deviceInputPtr_.get());
+    context_->setTensorAddress(outName, deviceOutputPtr_.get());
 
     //  Instantiate stream handle (CUDA type)
         //  CUDA stream represents and ordered squence of operations submitted for GPU execution
@@ -138,7 +138,7 @@ void perception::Inference::allocateMemory(perception::FrameBuffer(&buffers)[2])
     //  Pinned buffer 
     void* hOut = nullptr;
     if (cudaMallocHost(&hOut, outBytes_) != cudaSuccess) throw std::runtime_error("Pinned memory allocation failed.");
-    hostOutput_.reset(static_cast<float*>(hOut));
+    hostOutputPtr_.reset(static_cast<float*>(hOut));
     hOut = nullptr;
 
     // Allocate pinned memory input
@@ -151,10 +151,10 @@ void perception::Inference::allocateMemory(perception::FrameBuffer(&buffers)[2])
 
         if (cudaMallocHost(&hIn, inBytes_) != cudaSuccess) throw std::runtime_error("Pinned input allocation failed");
 
-        hostInput_[i].reset(static_cast<float*>(hIn));
+        hostInputPtr_[i].reset(static_cast<float*>(hIn));
 
         // point the blob to the pinned host input buffer allocation
-        buffers[i].blob = cv::Mat(4, blobDims, CV_32F, hostInput_[i].get());
+        buffers[i].blob = cv::Mat(4, blobDims, CV_32F, hostInputPtr_[i].get());
     }
 }
 
@@ -163,7 +163,7 @@ void perception::Inference::createGraph(void){
     cudaGraph_t graph = nullptr;
 
     // Initialize the input buffer for warmup
-    cudaMemsetAsync(deviceInput_.get(), 0, inBytes_, stream_);
+    cudaMemsetAsync(deviceInputPtr_.get(), 0, inBytes_, stream_);
 
     // Warm up TensorRT
     context_->enqueueV3(stream_);
@@ -190,7 +190,7 @@ void perception::Inference::infer(const perception::FrameBuffer& buffer){
 
         // --- inference: copy in, run, copy out (all queued on one stream, in order)
         //  copy preprocessed image from host memory into allocated device input buffer
-        if((cudaMemcpyAsync(deviceInput_.get(), buffer.blob.ptr<float>(), inBytes_, cudaMemcpyHostToDevice, stream_))){throw std::runtime_error("Input transfer failed");};
+        if((cudaMemcpyAsync(deviceInputPtr_.get(), buffer.blob.ptr<float>(), inBytes_, cudaMemcpyHostToDevice, stream_))){throw std::runtime_error("Input transfer failed");};
 
         nvtxRangePop(); // pop HtoD
         /******************************************/
@@ -205,7 +205,7 @@ void perception::Inference::infer(const perception::FrameBuffer& buffer){
         nvtxRangePushA("DtoH");
 
         //  submit the operation that copies the inference output back to CPU accessible memory
-        if((cudaMemcpyAsync(hostOutput_.get(), deviceOutput_.get(), outBytes_, cudaMemcpyDeviceToHost, stream_))){throw std::runtime_error("Input transfer failed");};
+        if((cudaMemcpyAsync(hostOutputPtr_.get(), deviceOutputPtr_.get(), outBytes_, cudaMemcpyDeviceToHost, stream_))){throw std::runtime_error("Input transfer failed");};
         //  Blocks the calling CPU thread until all previously submitted operations ont he stream have completed
 
         nvtxRangePop(); // pop DtoH

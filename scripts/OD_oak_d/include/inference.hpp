@@ -36,7 +36,7 @@ namespace perception {
             const int& getInW() const {return netInW_;}
             const int& getOutRows() const {return netOutCandidates_;}
             const int& getOutCols() const {return netOutPredictions_;}
-            const std::unique_ptr<float[], CudaHostDeleter>& getHostOutput() const {return hostOutput_;}
+            const std::unique_ptr<float[], CudaHostDeleter>& getHostOutput() const {return hostOutputPtr_;}
 
         private:
         void loadEngine(const char*);
@@ -47,10 +47,10 @@ namespace perception {
         std::unique_ptr<nvinfer1::IRuntime> runtime_{};
         std::unique_ptr<nvinfer1::ICudaEngine> engine_{};
         std::unique_ptr<nvinfer1::IExecutionContext> context_{};
-        std::unique_ptr<void, CudaDeleter> deviceInput_{};
-        std::unique_ptr<void, CudaDeleter> deviceOutput_{};
-        std::unique_ptr<float[], CudaHostDeleter> hostOutput_{};
-        std::unique_ptr<float[], CudaHostDeleter> hostInput_[2]{};
+        std::unique_ptr<void, CudaDeleter> deviceInputPtr_{};
+        std::unique_ptr<void, CudaDeleter> deviceOutputPtr_{};
+        std::unique_ptr<float[], CudaHostDeleter> hostOutputPtr_{};
+        std::unique_ptr<float[], CudaHostDeleter> hostInputPtr_[2]{};
         cudaGraphExec_t graphExec_{};
         cudaStream_t stream_{};
         size_t inBytes_{};

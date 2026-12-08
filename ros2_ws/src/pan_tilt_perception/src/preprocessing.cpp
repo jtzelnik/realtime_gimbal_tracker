@@ -1,4 +1,4 @@
-//#define DEPTHAI_HAVE_OPENCV_SUPPORT
+#define DEPTHAI_HAVE_OPENCV_SUPPORT
 #include <preprocessing.hpp>
 #include <algorithm>    //std::min
 #include <nvtx3/nvToolsExt.h>
@@ -19,10 +19,6 @@ bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, co
 
     if (!leftQueue) throw std::runtime_error("Camera queue is uninitialized");
 
-    /******************************************/
-    nvtxRangePushA(wait ? "OAK Blocking Read" : "OAK Nonblocking Read");
-    /******************************************/
-
     auto packet = wait
         ? leftQueue->get<dai::ImgFrame>()       // block until new frame available
         : leftQueue->tryGet<dai::ImgFrame>();   // get frame if available, if not nullptr
@@ -37,10 +33,6 @@ bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, co
 
     buffer.frame = packet->getCvFrame();
 
-    /******************************************/
-    nvtxRangePop(); // pop OAK READ
-    /******************************************/
-
     if(buffer.frame.cols != camW_ ||
         buffer.frame.rows != camH_ ||
         buffer.frame.type() != CV_8UC1) {
@@ -48,11 +40,6 @@ bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, co
         std::cerr << "Unexpected frame format\n";
         return false;
     }
-
-    /******************************************/
-    nvtxRangePushA("PREPROCESSING");
-    nvtxRangePushA("Letterboxing");
-    /******************************************/
 
     cv::resize(
         buffer.frame, resized_,
@@ -67,17 +54,7 @@ bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, co
         cv::Scalar(114)
     );
 
-    /******************************************/
-    nvtxRangePop(); // pop letterboxing
-    nvtxRangePushA("Greyscale to BGR");
-    /******************************************/
-
     cv::cvtColor(boxed_, boxedBGR_, cv::COLOR_GRAY2BGR);
-
-    /******************************************/
-    nvtxRangePop(); // pop BGR
-    nvtxRangePushA("Load Input Buffer");
-    /******************************************/
 
     cv::dnn::blobFromImage(
         boxedBGR_, buffer.blob,
@@ -85,11 +62,6 @@ bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, co
         cv::Size(), cv::Scalar(),
         true, false, CV_32F
     );
-
-    /******************************************/
-    nvtxRangePop(); // pop load input buffer
-    nvtxRangePop(); // pop preprocessing
-    /******************************************/
 
     return true;
 };

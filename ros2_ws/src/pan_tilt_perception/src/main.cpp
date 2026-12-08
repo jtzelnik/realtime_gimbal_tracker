@@ -23,12 +23,9 @@ rclcpp::Time toRosTimestamp(const rclcpp::Node& node, const std::chrono::steady_
     const auto steadyNow = std::chrono::steady_clock::now();
     const auto rosNow = node.now();
 
-    const auto age = std::chrono::duration_cast<
-        std::chrono::nanoseconds>(
-            steadyNow - timestamp);
+    const auto age = std::chrono::duration_cast<std::chrono::nanoseconds>(steadyNow - timestamp);
 
-    return rosNow - rclcpp::Duration::from_nanoseconds(
-        age.count());
+    return rosNow - rclcpp::Duration::from_nanoseconds(age.count());
 }
 
 vision_msgs::msg::Detection2DArray makeDetectionMessage(const perception::Postprocessing& postprocessing, const std_msgs::msg::Header& header)
@@ -50,11 +47,9 @@ vision_msgs::msg::Detection2DArray makeDetectionMessage(const perception::Postpr
 
         const cv::Rect& box = boxes[k];
 
-        detection.bbox.center.position.x =
-            box.x + box.width / 2.0;
+        detection.bbox.center.position.x = box.x + box.width / 2.0;
 
-        detection.bbox.center.position.y =
-            box.y + box.height / 2.0;
+        detection.bbox.center.position.y = box.y + box.height / 2.0;
 
         detection.bbox.center.theta = 0.0;
 
@@ -87,7 +82,6 @@ int main(int argc, char** argv) {
     auto imagePub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_rect", rclcpp::SensorDataQoS());
     auto annotatedPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_annotated", rclcpp::SensorDataQoS());
 
-
     perception::FrameBuffer buffers[2];
 
     perception::Inference inference{enginePath.c_str(), buffers};
@@ -104,7 +98,7 @@ int main(int argc, char** argv) {
     perception::Postprocessing postprocessing(CONF, IOU);
     
         //counter for processed frames
-    int n {}, current{};
+    int n{}, current{};
     //  store the starting time of the entire processing loop
     auto start = std::chrono::steady_clock::now();
     bool ready = preprocessing.prepareFrame(buffers[current], oak_d.getQueue(), true);
@@ -129,19 +123,18 @@ int main(int argc, char** argv) {
 
         std_msgs::msg::Header header;
 
+        // rclcpp duration from when frame was created to now
         header.stamp = toRosTimestamp(*node, buffers[current].timestamp);
         header.frame_id = frameId;
 
+        /********************************************************************************************************/
         detectionPub->publish(makeDetectionMessage(postprocessing, header));
+        /********************************************************************************************************/
 
         if (imagePub->get_subscription_count() > 0) {
-
             const cv::Mat& frame = buffers[current].frame;
-
             const std::string encoding = frame.channels() == 1 ? "mono8" : "bgr8";
-
             auto imageMsg = cv_bridge::CvImage( header, encoding, frame).toImageMsg();
-
             imagePub->publish(*imageMsg);
         }
 
@@ -149,13 +142,8 @@ int main(int argc, char** argv) {
 
         if (annotatedPub->get_subscription_count() > 0) {
             const cv::Mat& frame = buffers[current].frame;
-
-            const std::string encoding =
-                frame.channels() == 1 ? "mono8" : "bgr8";
-
-            auto msg = cv_bridge::CvImage(
-                header, encoding, frame).toImageMsg();
-
+            const std::string encoding = frame.channels() == 1 ? "mono8" : "bgr8";
+            auto msg = cv_bridge::CvImage(header, encoding, frame).toImageMsg();
             annotatedPub->publish(*msg);
         }
 
