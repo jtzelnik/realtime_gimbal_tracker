@@ -88,7 +88,7 @@ def generate_launch_description():
         output="screen",
         parameters=[{
             "engine_path": "/app/models/yolov5s.engine",
-            "frame_id": "oak_left_optical_frame",
+            "frame_id": "oak_left_rectified_optical_frame",
             "confidence_threshold": 0.25,
             "iou_threshold": 0.45,
         }],

@@ -325,6 +325,51 @@
     <parent link="tfmini_link"/>
     <child link="tfmini_range_frame"/>
   </joint>
+
+  <!-- Left physical optical frame -->
+  <link name="oak_left_optical_frame"/>
+
+  <joint name="oak_left_optical_joint" type="fixed">
+      <parent link="oak_rgb_optical_frame"/>
+      <child link="oak_left_optical_frame"/>
+      <origin
+          xyz="-0.037930424 -0.000199027 -0.001390085"
+          rpy="-0.00393903 -0.00514198 -0.00422849"/>
+  </joint>
+
+  <!-- Right physical optical frame -->
+  <link name="oak_right_optical_frame"/>
+
+  <joint name="oak_right_optical_joint" type="fixed">
+      <parent link="oak_rgb_optical_frame"/>
+      <child link="oak_right_optical_frame"/>
+      <origin
+          xyz="0.037007358 -0.000118823 -0.001319512"
+          rpy="-0.00345534 0.00324333 0.00250667"/>
+  </joint> 
+
+  <!-- Left rectified optical frame -->
+  <link name="oak_left_rectified_optical_frame"/>
+
+  <joint name="oak_left_rectified_optical_joint" type="fixed">
+      <parent link="oak_left_optical_frame"/>
+      <child link="oak_left_rectified_optical_frame"/>
+      <origin
+          xyz="0 0 0"
+          rpy="0.00037289 0.00292168 0.00368373"/>
+  </joint>
+
+  <!-- Right rectified optical frame -->
+  <link name="oak_right_rectified_optical_frame"/>
+
+  <joint name="oak_right_rectified_optical_joint" type="fixed">
+      <parent link="oak_right_optical_frame"/>
+      <child link="oak_right_rectified_optical_frame"/>
+      <origin
+          xyz="0 0 0"
+          rpy="-0.00036151 -0.00433817 -0.00276832"/>
+  </joint>
+
   <xacro:arg name="use_hardware" default="false"/>
   <xacro:arg name="serial_port" default="/dev/ttyACM0"/>
   <xacro:arg name="baud_rate" default="1000000"/>

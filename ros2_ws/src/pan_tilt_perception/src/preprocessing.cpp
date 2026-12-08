@@ -15,29 +15,59 @@ perception::Preprocessing::Preprocessing(int camW, int camH, int netInW, int net
     padX_ = (netInW - boxedW_) / 2, padY_ = (netInH - boxedH_) / 2;
 }
 
-bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, const std::shared_ptr<dai::MessageQueue>& leftQueue,  bool wait) {
+bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, const std::shared_ptr<dai::MessageQueue>& syncQueue,  bool wait) {
 
-    if (!leftQueue) throw std::runtime_error("Camera queue is uninitialized");
+    if (!syncQueue) throw std::runtime_error("Camera queue is uninitialized");
 
     auto packet = wait
-        ? leftQueue->get<dai::ImgFrame>()       // block until new frame available
-        : leftQueue->tryGet<dai::ImgFrame>();   // get frame if available, if not nullptr
+        ? syncQueue->get<dai::MessageGroup>()
+        : syncQueue->tryGet<dai::MessageGroup>();
 
-    if (!packet) {          // if queue returned nullptr
-        nvtxRangePop();     
+    if (!packet) {          // if queue returned nullptr   
         return false;       // nextReady = false
     }
 
-    buffer.timestamp = packet->getTimestamp();          
-    buffer.sequenceNumber = packet->getSequenceNum();   
+    auto leftFrame = packet->get<dai::ImgFrame>("left");
+    auto depthFrame = packet->get<dai::ImgFrame>("depth");
 
-    buffer.frame = packet->getCvFrame();
+const auto dt = std::chrono::duration<double, std::milli>(
+    leftFrame->getTimestamp() - depthFrame->getTimestamp()
+).count();
 
+std::cout
+    << "Left: " << leftFrame->getSequenceNum()
+    << " Depth: " << depthFrame->getSequenceNum()
+    << " dt: " << dt << " ms\n";
+
+    if (!leftFrame || !depthFrame) return false;
+
+    /*
+    auto packet = wait
+        ? leftQueue->get<dai::ImgFrame>()       // block until new frame available
+        : leftQueue->tryGet<dai::ImgFrame>();   // get frame if available, if not nullptr
+    */
+    buffer.frame = leftFrame->getCvFrame();
+    buffer.depth = depthFrame->getFrame();
+
+    buffer.sequenceNumber = leftFrame->getSequenceNum();
+    buffer.timestamp = leftFrame->getTimestamp();
+
+
+    // validate greyscale cv frame
     if(buffer.frame.cols != camW_ ||
         buffer.frame.rows != camH_ ||
         buffer.frame.type() != CV_8UC1) {
 
         std::cerr << "Unexpected frame format\n";
+        return false;
+    }
+
+    // validate depth frame-
+    if (buffer.depth.cols != camW_ ||
+        buffer.depth.rows != camH_ ||
+        buffer.depth.type() != CV_16UC1) {
+
+        std::cerr << "Unexpected depth format\n";
         return false;
     }
 

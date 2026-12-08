@@ -31,15 +31,24 @@ perception::OAK_D::OAK_D(){
 
     // Configure stereo processing
     stereo->setRectification(true);
-    stereo->setLeftRightCheck(false);
-    stereo->setSubpixel(false);
+    // remove inconsisten stereo matches, particularly around occlusion boundaries
+    stereo->setLeftRightCheck(true);
+    // Improves disparity precision, particularly at longer distances
+    stereo->setSubpixel(true);
+    // Extends the minimum measurable distance
     stereo->setExtendedDisparity(false);
+    stereo->setDepthAlign(dai::StereoDepthConfig::AlgorithmControl::DepthAlign::RECTIFIED_LEFT);
 
-    // Create host output queue
-    leftQueue_ = stereo->rectifiedLeft.createOutputQueue(
-        1,      // max queue depth of one
-        false   // dont block when full
-    );
+    auto sync = pipeline_.create<dai::node::Sync>();
+
+    sync->setRunOnHost(false);
+    sync->setSyncThreshold(std::chrono::milliseconds(5));
+    sync->setSyncAttempts(-1);
+
+    stereo->rectifiedLeft.link(sync->inputs["left"]);
+    stereo->depth.link(sync->inputs["depth"]);
+
+    syncQueue_ = sync->out.createOutputQueue(1, false);
 
     // Start executing the pipeline
     pipeline_.start();

@@ -6,6 +6,7 @@
 
 #include <opencv2/core.hpp>   // OpenCV 
 #include <nvtx3/nvToolsExt.h>
+#include <cv_bridge/cv_bridge.hpp>
 
 #include <rclcpp/rclcpp.hpp>
 #include <vision_msgs/msg/detection2_d_array.hpp>
@@ -74,13 +75,14 @@ int main(int argc, char** argv) {
     auto node = std::make_shared<rclcpp::Node>("perception_node");
 
     const auto enginePath = node->declare_parameter<std::string>("engine_path", "/app/models/yolov5s.engine");
-    const auto frameId = node->declare_parameter<std::string>("frame_id", "oak_left_optical_frame");
+    const auto frameId = node->declare_parameter<std::string>("frame_id", "oak_left_rectified_optical_frame");
     const float CONF = node->declare_parameter<double>("confidence_threshold", 0.25);
     const float IOU = node->declare_parameter<double>("iou_threshold", 0.45);
 
     auto detectionPub = node->create_publisher<vision_msgs::msg::Detection2DArray>("/perception/detections", rclcpp::SensorDataQoS());
     auto imagePub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_rect", rclcpp::SensorDataQoS());
     auto annotatedPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_annotated", rclcpp::SensorDataQoS());
+    auto depthPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/depth", rclcpp::SensorDataQoS());
 
     perception::FrameBuffer buffers[2];
 
@@ -109,7 +111,7 @@ int main(int argc, char** argv) {
         auto t0 = std::chrono::steady_clock::now();
         int next = 1 - current;
 
-        inference.infer(buffers[next]);
+        inference.infer(buffers[current]);
      
         //  Prepare next frame while GPU is working
         bool nextReady = preprocessing.prepareFrame(buffers[next], oak_d.getQueue(), false);
@@ -138,6 +140,16 @@ int main(int argc, char** argv) {
             imagePub->publish(*imageMsg);
         }
 
+        if (depthPub->get_subscription_count() > 0) {
+            auto depthMsg = cv_bridge::CvImage(
+                header,
+                "16UC1",
+                buffers[current].depth
+            ).toImageMsg();
+
+            depthPub->publish(*depthMsg);
+        }
+        
         postprocessing.drawAnnotations(buffers[current]);
 
         if (annotatedPub->get_subscription_count() > 0) {
@@ -153,14 +165,14 @@ int main(int argc, char** argv) {
 
         // Advance to next frame
         if (!nextReady && oak_d.getPipeline().isRunning()) {
-            nextReady = preprocessing.prepareFrame(buffers[next], oak_d.getQueue(), true);;
+            nextReady = preprocessing.prepareFrame(buffers[next], oak_d.getQueue(), true);
         }
 
         current = next;
         ready = nextReady;
 
         // increments frame counter, prints processing time every 100 frames
-        if (n % 100 == 0) std::cout << n << " frames " << n << "  " << ms << " ms\n";
+        if (n % 100 == 0) std::cout << n << " frames " << n << "  " << ms << " ms\n";        
 
         rclcpp::spin_some(node);
     }

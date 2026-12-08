@@ -7,6 +7,7 @@
 namespace perception {
 
     struct FrameBuffer {
+        cv::Mat depth;
         cv::Mat frame;
         cv::Mat blob;
         std::int64_t sequenceNumber{};
