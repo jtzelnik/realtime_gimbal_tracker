@@ -22,7 +22,5 @@ namespace perception{
         int boxedW_{}, boxedH_{}, padX_{}, padY_{}, netInW_{}, netInH_{}, camW_{}, camH_{};
         float scale_{};
         cv::Mat resized_, boxed_, boxedBGR_;
-
-        bool intrinsicsReady_{false};
     };
 }

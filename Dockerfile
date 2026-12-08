@@ -31,7 +31,8 @@ RUN apt-get update && \
         libboost-python-dev \
         libboost-thread-dev \
         libopencv-dev \
-        ffmpeg~~~ \
+        ffmpeg \
+        libeigen3-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # ROS 2 Jazzy + what the robot packages in ros2_ws need (ros2_control, URDF, RViz, Tk sliders)
