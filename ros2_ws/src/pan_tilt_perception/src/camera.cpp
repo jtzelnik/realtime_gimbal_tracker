@@ -1,6 +1,6 @@
 #include <camera.hpp>
 
-#include <Eigen/core>
+#include <Eigen/Core>
 
 #include <iostream>
 #include <stdexcept>

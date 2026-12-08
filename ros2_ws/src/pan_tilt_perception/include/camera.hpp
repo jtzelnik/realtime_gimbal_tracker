@@ -1,7 +1,7 @@
 #pragma once
 
 #include <depthai/depthai.hpp>
-#include <Eigen/core>
+#include <Eigen/Core>
 
 #include <memory>
 

@@ -14,16 +14,7 @@ perception::Preprocessing::Preprocessing(int camW, int camH, int netInW, int net
     boxedW_ = int(camW * scale_), boxedH_ = int(camH * scale_);
     padX_ = (netInW - boxedW_) / 2, padY_ = (netInH - boxedH_) / 2;
 
-    // set up intrinsic matrix of oak-d
-    const auto K = leftFrame->getTransformation().getIntrinsicMatrix();
 
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            buffer.K(i, j) = K[i][j];
-        }
-    }
-
-    std::cout << buffer.K << "\n";
 }
 
 bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, const std::shared_ptr<dai::MessageQueue>& syncQueue,  bool wait) {
@@ -41,17 +32,10 @@ bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, co
     auto leftFrame = packet->get<dai::ImgFrame>("left");
     auto depthFrame = packet->get<dai::ImgFrame>("depth");
 
-    if (leftFrame->getSequenceNum() != depthFrame->getSequenceNum()) {
-    std::cerr << "Sequence number mismatch\n";
-}
+        if (!leftFrame || !depthFrame) return false;
 
-    if (!leftFrame || !depthFrame) return false;
+    if (leftFrame->getSequenceNum() != depthFrame->getSequenceNum()) {std::cerr << "Sequence number mismatch\n";}
 
-    /*
-    auto packet = wait
-        ? leftQueue->get<dai::ImgFrame>()       // block until new frame available
-        : leftQueue->tryGet<dai::ImgFrame>();   // get frame if available, if not nullptr
-    */
     buffer.frame = leftFrame->getCvFrame();
     buffer.depth = depthFrame->getFrame();
 
