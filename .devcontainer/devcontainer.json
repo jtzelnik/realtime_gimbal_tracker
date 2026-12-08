@@ -22,7 +22,8 @@
         "C_Cpp.default.compileCommands": [
           "/app/ros2_ws/build/pan_tilt_hardware/compile_commands.json",
           "/app/ros2_ws/build/tfmini_driver/compile_commands.json",
-          "/app/ros2_ws/build/laser_driver/compile_commands.json"
+          "/app/ros2_ws/build/laser_driver/compile_commands.json",
+          "/app/ros2_ws/build/pan_tilt_perception/compile_commands.json"
         ]
       }
     }

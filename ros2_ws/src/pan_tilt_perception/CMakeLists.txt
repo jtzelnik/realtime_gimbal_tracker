@@ -24,6 +24,10 @@ find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(cv_bridge REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(visualization_msgs REQUIRED)
 
 # Locate TensorRT headers
 find_path(TRT_INCLUDE NvInfer.h
@@ -76,6 +80,10 @@ target_link_libraries(perception_node PRIVATE
     ${std_msgs_TARGETS}
     cv_bridge::cv_bridge
     Eigen3::Eigen
+    tf2::tf2
+    tf2_ros::tf2_ros
+    ${geometry_msgs_TARGETS}
+    ${visualization_msgs_TARGETS}
 )
 
 # Support separate DepthAI OpenCV target, if present

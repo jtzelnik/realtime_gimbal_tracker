@@ -14,11 +14,39 @@
 #include <sensor_msgs/msg/image.hpp>
 #include <std_msgs/msg/header.hpp>
 #include <cv_bridge/cv_bridge.hpp>
+#include <Eigen/Geometry>
+#include <tf2/exceptions.hpp>
+#include <tf2_ros/buffer.hpp>
+#include <tf2_ros/transform_listener.hpp>
+#include <geometry_msgs/msg/point.hpp>
+#include <visualization_msgs/msg/marker.hpp>
+#include <geometry_msgs/msg/transform_stamped.hpp>
 
 #include <iostream> //std::cerr
 #include <chrono>
 #include <memory>
 #include <string>
+
+Eigen::Isometry3d toEigenTransform(const geometry_msgs::msg::TransformStamped& tf) {
+    const auto& q = tf.transform.rotation;
+    const auto& t = tf.transform.translation;
+
+    const Eigen::Quaterniond rotation{
+        q.w, q.x, q.y, q.z
+    };
+
+    Eigen::Isometry3d T{
+        Eigen::Isometry3d::Identity()
+    };
+
+    T.linear() = rotation.normalized().toRotationMatrix();
+
+    T.translation() = Eigen::Vector3d{
+        t.x, t.y, t.z
+    };
+
+    return T;
+}
 
 rclcpp::Time toRosTimestamp(const rclcpp::Node& node, const std::chrono::steady_clock::time_point& timestamp)
 {
@@ -75,6 +103,12 @@ int main(int argc, char** argv) {
 
     auto node = std::make_shared<rclcpp::Node>("perception_node");
 
+    tf2_ros::Buffer tfBuffer{node->get_clock()};
+
+    tf2_ros::TransformListener tfListener{tfBuffer};
+
+    const std::string targetFrame{"base_link"};
+
     const auto enginePath = node->declare_parameter<std::string>("engine_path", "/app/models/yolov5s.engine");
     const auto frameId = node->declare_parameter<std::string>("frame_id", "oak_left_rectified_optical_frame");
     const float CONF = node->declare_parameter<double>("confidence_threshold", 0.25);
@@ -84,6 +118,7 @@ int main(int argc, char** argv) {
     auto imagePub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_rect", rclcpp::SensorDataQoS());
     auto annotatedPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_annotated", rclcpp::SensorDataQoS());
     auto depthPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/depth", rclcpp::SensorDataQoS());
+    auto spatialPub = node->create_publisher<visualization_msgs::msg::Marker>("/perception/spatial_markers", 1);
 
     perception::FrameBuffer buffers[2];
 
@@ -127,34 +162,116 @@ int main(int argc, char** argv) {
         postprocessing.NMS(n, buffers[current]);
 
 
-        // call back-projection
+        // Construct header using image acquisition time
+        std_msgs::msg::Header header;
+
+        header.stamp = toRosTimestamp(
+            *node,
+            buffers[current].timestamp
+        );
+
+        header.frame_id = frameId;
+
+        // Configure spatial visualization marker
+        visualization_msgs::msg::Marker marker;
+
+        marker.header = header;
+        marker.header.frame_id = targetFrame;
+
+        marker.ns = "spatial_detections";
+        marker.id = 0;
+
+        marker.type = visualization_msgs::msg::Marker::SPHERE_LIST;
+        marker.action = visualization_msgs::msg::Marker::ADD;
+
+        marker.pose.orientation.w = 1.0;
+
+        marker.scale.x = 0.10;
+        marker.scale.y = 0.10;
+        marker.scale.z = 0.10;
+
+        marker.color.r = 1.0f;
+        marker.color.g = 0.5f;
+        marker.color.b = 0.0f;
+        marker.color.a = 1.0f;
+
+        marker.lifetime = rclcpp::Duration::from_seconds(0.3);
+
+        // Retrieve surviving detections
         const auto& boxes = postprocessing.getBoxes();
         const auto& keep = postprocessing.getKeep();
         const auto& classIds = postprocessing.getClassIds();
 
-        for (int k : keep) {
+        if (!keep.empty()) {
+            try {
+                // Retrieve camera pose at image acquisition time
+                const auto tf = tfBuffer.lookupTransform(
+                    targetFrame,
+                    frameId,
+                    rclcpp::Time(
+                        header.stamp,
+                        node->get_clock()->get_clock_type()
+                    )
+                );
 
-            const auto position = spatial.backProject(
-                boxes[k],
-                buffers[current].depth
-            );
+                // Convert ROS transformation to Eigen
+                const Eigen::Isometry3d T = toEigenTransform(tf);
 
-            if (!position)
-                continue;
+                for (int k : keep) {
 
-            if (n % 60 == 0) {
-                std::cout << "Class: " << classIds[k]
-                        << " | Position (m): "
-                        << position->transpose()
-                        << "\n";
+                    // Back-project detection into camera coordinates
+                    const auto position = spatial.backProject(
+                        boxes[k],
+                        buffers[current].depth
+                    );
+
+                    if (!position)
+                        continue;
+
+                    const Eigen::Vector3d pCamera =
+                        position->cast<double>();
+
+                    // Transform point into robot base coordinates
+                    const Eigen::Vector3d pBase = T * pCamera;
+
+                    // Convert Eigen vector into ROS point
+                    geometry_msgs::msg::Point point;
+
+                    point.x = pBase.x();
+                    point.y = pBase.y();
+                    point.z = pBase.z();
+
+                    marker.points.push_back(point);
+
+                    // Print diagnostic every 60 processed frames
+                    if (n % 60 == 0) {
+                        std::cout
+                            << "Class: " << classIds[k]
+                            << " | Camera: " << pCamera.transpose()
+                            << " | Base: " << pBase.transpose()
+                            << "\n";
+                    }
+                }
+
+            } catch (const tf2::TransformException& e) {
+
+                RCLCPP_WARN_THROTTLE(
+                    node->get_logger(),
+                    *node->get_clock(),
+                    2000,
+                    "TF lookup failed: %s",
+                    e.what()
+                );
             }
         }
 
-        std_msgs::msg::Header header;
+        // Clear previous markers if no valid measurements exist
+        if (marker.points.empty()) {
+            marker.action = visualization_msgs::msg::Marker::DELETE;
+        }
 
-        // rclcpp duration from when frame was created to now
-        header.stamp = toRosTimestamp(*node, buffers[current].timestamp);
-        header.frame_id = frameId;
+        spatialPub->publish(marker);
+
 
         /********************************************************************************************************/
         detectionPub->publish(makeDetectionMessage(postprocessing, header));
