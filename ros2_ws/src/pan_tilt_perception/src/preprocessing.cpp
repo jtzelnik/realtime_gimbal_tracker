@@ -4,7 +4,7 @@
 #include <nvtx3/nvToolsExt.h>
 #include "frame_buffer.hpp"
 
-perception::Preprocessing::Preprocessing(perception::FrameBuffer& buffer, int camW, int camH, int netInW, int netInH){
+perception::Preprocessing::Preprocessing(int camW, int camH, int netInW, int netInH){
     netInW_ = netInW;
     netInH_ = netInH;
     camW_ = camW;

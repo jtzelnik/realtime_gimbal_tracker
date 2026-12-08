@@ -1,5 +1,11 @@
 #include <camera.hpp>
 
+#include <Eigen/core>
+
+#include <iostream>
+#include <stdexcept>
+#include <chrono>
+
 
 perception::OAK_D::OAK_D(){
 
@@ -52,4 +58,32 @@ perception::OAK_D::OAK_D(){
 
     // Start executing the pipeline
     pipeline_.start();
+
+    // Retrieve first synchronized message group
+    bool timedOut{false};
+
+    auto packet = syncQueue_->get<dai::MessageGroup>(
+        std::chrono::seconds(5), timedOut
+    );
+
+    if (timedOut || !packet)
+        throw std::runtime_error("Camera initialization failed");
+
+    // Extract rectified left image
+    auto leftFrame = packet->get<dai::ImgFrame>("left");
+
+    if (!leftFrame)
+        throw std::runtime_error("Missing left frame");
+
+    // Retrieve effective intrinsic matrix
+    const auto K = leftFrame->getTransformation().getIntrinsicMatrix();
+
+    // Copy intrinsics into Eigen matrix
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            K_(i, j) = K[i][j];
+        }
+    }
+
+    std::cout << "Rectified intrinsics:\n" << K_ << "\n";
 }
