@@ -5,7 +5,7 @@
 #include <opencv2/opencv.hpp>   // OpenCV 
 #include <depthai/depthai.hpp>
 #include <chrono>
-#include <eigen/core>
+
 
 namespace perception{
     class Preprocessing{
