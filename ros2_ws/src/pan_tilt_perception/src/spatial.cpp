@@ -57,7 +57,7 @@ perception::Spatial::backProject(const cv::Rect& box,const cv::Mat& depth) const
 
     //reject unreliable observations
 
-        if (samples.empty())
+    if (samples.empty())
         return std::nullopt;
 
     const float validFraction =
@@ -68,7 +68,7 @@ perception::Spatial::backProject(const cv::Rect& box,const cv::Mat& depth) const
 
     // calculate median depth
 
-        auto middle = samples.begin() + samples.size() / 2;
+    auto middle = samples.begin() + samples.size() / 2;
 
     std::nth_element(
         samples.begin(),
@@ -79,13 +79,10 @@ perception::Spatial::backProject(const cv::Rect& box,const cv::Mat& depth) const
     const float Z = float(*middle) * 0.001f;
 
     // back project into 3D
-        const float u = roi.x + (roi.width - 1) * 0.5f;
+    const float u = roi.x + (roi.width - 1) * 0.5f;
     const float v = roi.y + (roi.height - 1) * 0.5f;
-
     const Eigen::Vector3f pixel{u, v, 1.0f};
-
     const Eigen::Vector3f ray = Kinv_ * pixel;
-
     const Eigen::Vector3f position = Z * ray;
 
     return position;

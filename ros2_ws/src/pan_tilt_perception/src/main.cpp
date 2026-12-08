@@ -91,8 +91,6 @@ int main(int argc, char** argv) {
     
     perception::OAK_D oak_d;
 
-    perception::OAK_D oak_d;
-
     perception::Spatial spatial{oak_d.getK()};  
 
     perception::Preprocessing preprocessing(
