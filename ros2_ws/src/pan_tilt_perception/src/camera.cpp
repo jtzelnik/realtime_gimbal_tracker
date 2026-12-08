@@ -85,5 +85,24 @@ perception::OAK_D::OAK_D(){
         }
     }
 
+
+    // verify depth metrics
+    auto depthFrame = packet->get<dai::ImgFrame>("depth");
+
+    if (!depthFrame)
+        throw std::runtime_error("Missing depth frame");
+
+    const auto depthK =
+        depthFrame->getTransformation().getIntrinsicMatrix();
+
+    std::cout << "Depth intrinsics:\n";
+
+    for (const auto& row : depthK) {
+        for (float value : row)
+            std::cout << value << " ";
+
+        std::cout << "\n";
+    }
+
     std::cout << "Rectified intrinsics:\n" << K_ << "\n";
 }

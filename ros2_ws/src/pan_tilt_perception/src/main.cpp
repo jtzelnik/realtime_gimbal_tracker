@@ -3,6 +3,7 @@
 #include "preprocessing.hpp"
 #include "postprocessing.hpp"
 #include "frame_buffer.hpp"
+#include "spatial.hpp"
 
 #include <opencv2/core.hpp>   // OpenCV 
 #include <nvtx3/nvToolsExt.h>
@@ -90,6 +91,10 @@ int main(int argc, char** argv) {
     
     perception::OAK_D oak_d;
 
+    perception::OAK_D oak_d;
+
+    perception::Spatial spatial{oak_d.getK()};  
+
     perception::Preprocessing preprocessing(
         oak_d.getW(),
         oak_d.getH(),
@@ -123,6 +128,30 @@ int main(int argc, char** argv) {
 
         postprocessing.NMS(n, buffers[current]);
 
+
+        // call back-projection
+        const auto& boxes = postprocessing.getBoxes();
+        const auto& keep = postprocessing.getKeep();
+        const auto& classIds = postprocessing.getClassIds();
+
+        for (int k : keep) {
+
+            const auto position = spatial.backProject(
+                boxes[k],
+                buffers[current].depth
+            );
+
+            if (!position)
+                continue;
+
+            if (n % 60 == 0) {
+                std::cout << "Class: " << classIds[k]
+                        << " | Position (m): "
+                        << position->transpose()
+                        << "\n";
+            }
+        }
+
         std_msgs::msg::Header header;
 
         // rclcpp duration from when frame was created to now
@@ -149,7 +178,7 @@ int main(int argc, char** argv) {
 
             depthPub->publish(*depthMsg);
         }
-        
+
         postprocessing.drawAnnotations(buffers[current]);
 
         if (annotatedPub->get_subscription_count() > 0) {

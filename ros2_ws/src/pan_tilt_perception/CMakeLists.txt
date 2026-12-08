@@ -47,6 +47,7 @@ add_executable(perception_node
     src/camera.cpp
     src/preprocessing.cpp
     src/postprocessing.cpp
+    src/spatial.cpp
 )
 
 # Compiler options
