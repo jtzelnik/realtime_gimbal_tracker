@@ -26,14 +26,14 @@ perception::OAK_D::OAK_D(){
 
     // Request monochrome camera outputs
     auto leftOut = left->requestOutput(
-        {camW_, camH_},
+        {monoW_, monoH_},                   // mono sensors are 1280x800
         dai::ImgFrame::Type::RAW8,
         dai::ImgResizeMode::STRETCH,
         fps_
     );
 
     auto rightOut = right->requestOutput(
-        {camW_, camH_},
+        {monoW_, monoH_},
         dai::ImgFrame::Type::RAW8,
         dai::ImgResizeMode::STRETCH,
         fps_
@@ -53,15 +53,17 @@ perception::OAK_D::OAK_D(){
     stereo->setSubpixel(true);
     // Extends the minimum measurable distance
     stereo->setExtendedDisparity(false);
+    // align depth to the colour camera (view and resolution)
     rgbOut->link(stereo->inputAlignTo);
 
     auto sync = pipeline_.create<dai::node::Sync>();
 
     sync->setRunOnHost(false);
-    sync->setSyncThreshold(std::chrono::milliseconds(5));
+    // colour and mono sensors are not shutter-locked: allow half a frame (25 fps -> 20 ms)
+    sync->setSyncThreshold(std::chrono::milliseconds(20));
     sync->setSyncAttempts(-1);
 
-        rgbOut->link(sync->inputs["rgb"]);
+    rgbOut->link(sync->inputs["rgb"]);
     stereo->depth.link(sync->inputs["depth"]);
 
     syncQueue_ = sync->out.createOutputQueue(1, false);
@@ -79,14 +81,14 @@ perception::OAK_D::OAK_D(){
     if (timedOut || !packet)
         throw std::runtime_error("Camera initialization failed");
 
-    // Extract rectified left image
-    auto leftFrame = packet->get<dai::ImgFrame>("left");
+    // Extract colour image
+    auto rgbFrame = packet->get<dai::ImgFrame>("rgb");
 
-    if (!leftFrame)
-        throw std::runtime_error("Missing left frame");
+    if (!rgbFrame)
+        throw std::runtime_error("Missing rgb frame");
 
-    // Retrieve effective intrinsic matrix
-    const auto K = leftFrame->getTransformation().getIntrinsicMatrix();
+    // Retrieve effective intrinsic matrix of the colour image
+    const auto K = rgbFrame->getTransformation().getIntrinsicMatrix();
 
     // Copy intrinsics into Eigen matrix
     for (int i = 0; i < 3; ++i) {
@@ -114,5 +116,5 @@ perception::OAK_D::OAK_D(){
         std::cout << "\n";
     }
 
-    std::cout << "Rectified intrinsics:\n" << K_ << "\n";
+    std::cout << "RGB intrinsics:\n" << K_ << "\n";
 }
