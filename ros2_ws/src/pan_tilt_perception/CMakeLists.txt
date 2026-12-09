@@ -59,6 +59,13 @@ target_compile_options(perception_node PRIVATE
     -Wno-psabi
 )
 
+# Which detector the perception node decodes (see src/postprocessing.cpp).
+#   ON (default) = YOLO26, OFF = YOLOv5. Switch with:  --cmake-args -DUSE_YOLO26=OFF
+option(USE_YOLO26 "Decode YOLO26 output instead of YOLOv5" ON)
+if(USE_YOLO26)
+    target_compile_definitions(perception_node PRIVATE PERCEPTION_YOLO26)
+endif()
+
 # Header search directories
 target_include_directories(perception_node PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include

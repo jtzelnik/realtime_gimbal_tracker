@@ -108,6 +108,11 @@ RUN bash -c "source /opt/ros/${ROS_DISTRO}/setup.bash && python3 -c 'import rclp
 RUN echo "source /opt/ros/${ROS_DISTRO}/setup.bash" >> /root/.bashrc \
  && echo "[ -f /app/ros2_ws/install/setup.bash ] && source /app/ros2_ws/install/setup.bash" >> /root/.bashrc
 
+# NVIDIA's torch is built against its own OpenMPI/UCC/UCX in /opt/hpcx. A system OpenMPI
+#   (pulled in by apt packages) otherwise loads first, and "import torch" fails with
+#   undefined symbols (ucs_config_doc_nop, ompi_mpi_short_float). Search NVIDIA's copies first.
+ENV LD_LIBRARY_PATH=/opt/hpcx/ompi/lib:/opt/hpcx/ucc/lib:/opt/hpcx/ucx/lib:${LD_LIBRARY_PATH}
+
 # copies from working directory of build context to the image directory
 #	creates new directories/parent directories as needed
 COPY . .
