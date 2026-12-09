@@ -37,7 +37,7 @@ bool perception::Preprocessing::prepareFrame(perception::FrameBuffer& buffer, co
     if (leftFrame->getSequenceNum() != depthFrame->getSequenceNum()) {std::cerr << "Sequence number mismatch\n";}
 
     buffer.frame = leftFrame->getCvFrame();
-    buffer.depth = depthFrame->getFrame();
+    buffer.depth = depthFrame->getFrame(true);
 
     buffer.sequenceNumber = leftFrame->getSequenceNum();
     buffer.timestamp = leftFrame->getTimestamp();

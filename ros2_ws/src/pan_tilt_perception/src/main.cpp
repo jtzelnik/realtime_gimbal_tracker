@@ -21,6 +21,7 @@
 #include <geometry_msgs/msg/point.hpp>
 #include <visualization_msgs/msg/marker.hpp>
 #include <geometry_msgs/msg/transform_stamped.hpp>
+#include <vision_msgs/msg/detection3_d_array.hpp>
 
 #include <iostream> //std::cerr
 #include <chrono>
@@ -119,6 +120,7 @@ int main(int argc, char** argv) {
     auto annotatedPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_annotated", rclcpp::SensorDataQoS());
     auto depthPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/depth", rclcpp::SensorDataQoS());
     auto spatialPub = node->create_publisher<visualization_msgs::msg::Marker>("/perception/spatial_markers", 1);
+    auto detection3dPub = node->create_publisher<vision_msgs::msg::Detection3DArray>("/perception/detections_3d", rclcpp::SensorDataQoS());
 
     perception::FrameBuffer buffers[2];
 
@@ -208,10 +210,8 @@ int main(int argc, char** argv) {
                 const auto tf = tfBuffer.lookupTransform(
                     targetFrame,
                     frameId,
-                    rclcpp::Time(
-                        header.stamp,
-                        node->get_clock()->get_clock_type()
-                    )
+                    rclcpp::Time(header.stamp, node->get_clock()->get_clock_type()),
+                    rclcpp::Duration::from_seconds(0.05)
                 );
 
                 // Convert ROS transformation to Eigen
