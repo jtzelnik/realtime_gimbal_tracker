@@ -238,7 +238,7 @@ int main(int argc, char** argv) {
 
                         //filter
                     if (position->z() < 0.6f || position->z() > 6.0f) continue;
-                    if (classIds[k] != 0) continue;
+                    if (classIds[k] != 65 && classIds[k] != 67) continue;   // remote or cell phone
 
                     ////////////////////////////////////////////////////
                     labels.emplace_back(boxes[k].tl(), cv::format("Z=%.2f m", position->z()));
@@ -330,7 +330,7 @@ int main(int argc, char** argv) {
         //////////////////////////////////////////////////////////////////////////
         for (const auto& [corner, text] : labels)
     cv::putText(buffers[current].frame, text, corner + cv::Point(0, 40),
-                cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(255), 2);
+                cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(255, 255, 255), 2);
         /////////////////////////////////////////////////////////////////////////
 
         if (annotatedPub->get_subscription_count() > 0) {
