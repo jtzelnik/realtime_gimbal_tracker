@@ -310,14 +310,14 @@
     <axis xyz="1.30265e-05 -1.48406e-15 1"/>
     <parent link="base_link"/>
     <child link="yaw_link"/>
-    <limit lower="-1.5" upper="1.5" effort="1.0" velocity="3"/>
+    <limit lower="-1.5" upper="1.5" effort="1.0" velocity="10.0"/>
   </joint>
   <joint name="pitch_joint" type="revolute">
     <origin xyz="0.0521967 -1.90126e-15 0.126599" rpy="1.38727e-05 2.60513e-05 1.8066e-10"/>
     <axis xyz="1 -5.09631e-19 1.30248e-05"/>
     <parent link="yaw_link"/>
     <child link="pitch_link"/>
-    <limit lower="-1.5" upper="1.5" effort="1.0" velocity="3"/>
+    <limit lower="-1.5" upper="1.5" effort="1.0" velocity="10.0"/>
   </joint>
   <joint name="tfmini_range_frame" type="fixed">
     <origin xyz="0.00575 -0.014 0.021" rpy="0 -1.5708 -3.75245e-30"/>
@@ -378,7 +378,7 @@
   <xacro:arg name="yaw_direction" default="1"/>
   <xacro:arg name="pitch_direction" default="1"/>
   <xacro:arg name="speed" default="0"/>
-  <xacro:arg name="acceleration" default="50"/>
+  <xacro:arg name="acceleration" default="127"/>
   <xacro:if value="$(arg use_hardware)">
     <ros2_control name="PanTiltSTS3250" type="system">
       <hardware>
