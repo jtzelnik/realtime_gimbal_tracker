@@ -104,7 +104,7 @@ struct Measurement {
 class TrackerNode : public rclcpp::Node {
 public:
     TrackerNode() : Node("tracker_node") {
-        trackClass_      = declare_parameter<std::string>("track_class", "65,67"); // remote, cell phone
+        trackClass_      = declare_parameter<std::string>("track_class", "0"); // fine-tuned remote class
         sigmaMeas_       = declare_parameter<double>("sigma_meas", 0.05);        // m
         sigmaAccel_      = declare_parameter<double>("sigma_accel", 2.0);        // m/s^2
         sigmaVel0_       = declare_parameter<double>("sigma_vel0", 1.0);         // m/s

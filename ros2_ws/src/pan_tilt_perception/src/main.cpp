@@ -238,7 +238,7 @@ int main(int argc, char** argv) {
 
                         //filter
                     if (position->z() < 0.6f || position->z() > 6.0f) continue;
-                    if (classIds[k] != 65 && classIds[k] != 67) continue;   // remote or cell phone
+                    if (classIds[k] != 0) continue;   // class 0 = remote (fine-tuned model)
 
                     ////////////////////////////////////////////////////
                     labels.emplace_back(boxes[k].tl(), cv::format("Z=%.2f m", position->z()));
