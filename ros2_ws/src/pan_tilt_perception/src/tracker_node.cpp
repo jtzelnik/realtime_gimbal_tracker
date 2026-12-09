@@ -1,14 +1,17 @@
 // tracker_node.cpp
-// Multi-object tracker: one constant-velocity Kalman filter per object.
+// Multi-object tracker: one constant-velocity Kalman filter per object, plus a target lock.
 // In:  /perception/detections_3d  (vision_msgs/Detection3DArray, base_link)
 // Tracks classes "65,67" (remote, cell phone) as one object type by default;
 // change with -p track_class:=<id>[,<id>...]  ("" = every class, each kept separate).
 // Out: /tracker/tracks            (vision_msgs/Detection3DArray, confirmed tracks, id = track ID)
-//      /tracker/markers           (visualization_msgs/MarkerArray, green spheres + ID labels)
+//      /tracker/markers           (visualization_msgs/MarkerArray, green spheres + ID labels,
+//                                  the locked target drawn as a bigger red sphere)
+//      /tracker/target            (geometry_msgs/PointStamped, position of the locked target)
 
 #include <rclcpp/rclcpp.hpp>                           // Node, subscriptions, publishers, logging
 #include <vision_msgs/msg/detection3_d_array.hpp>      // input and output message
 #include <visualization_msgs/msg/marker_array.hpp>     // RViz markers
+#include <geometry_msgs/msg/point_stamped.hpp>         // the target position message
 #include <Eigen/Dense>                                 // matrices, vectors, inverse()
 
 #include <algorithm>                                   // std::sort
@@ -116,10 +119,18 @@ public:
 
         tracksPub_  = create_publisher<vision_msgs::msg::Detection3DArray>("/tracker/tracks", 10);
         markersPub_ = create_publisher<visualization_msgs::msg::MarkerArray>("/tracker/markers", 1);
+        targetPub_  = create_publisher<geometry_msgs::msg::PointStamped>("/tracker/target", 10);
     }
 
 private:
     bool isConfirmed(const Track& tr) const { return tr.hits >= minHits_; }
+
+    // The track with this ID, or nullptr if no such track exists (any more).
+    const Track* findTrack(int id) const {
+        for (const auto& tr : tracks_)
+            if (tr.id == id) return &tr;
+        return nullptr;
+    }
 
     void onDetections(const vision_msgs::msg::Detection3DArray& msg) {
         const double t = rclcpp::Time(msg.header.stamp).seconds();   // image time, seconds
@@ -199,7 +210,26 @@ private:
             return stale;
         });
 
-        // 7. Publish the confirmed tracks.
+        // 7. Target lock. Keep the current target for as long as its track exists;
+        //    other tracks, however close or confident, cannot take the lock away.
+        //    Only when the target's track has been deleted (step 6) do we choose again:
+        //    the confirmed track with the most hits, i.e. the longest-established object.
+        if (targetId_ != -1 && findTrack(targetId_) == nullptr) {
+            RCLCPP_INFO(get_logger(), "Target #%d lost", targetId_);
+            targetId_ = -1;                                           // -1 = no target
+        }
+        if (targetId_ == -1) {
+            const Track* best = nullptr;
+            for (const auto& tr : tracks_)
+                if (isConfirmed(tr) && (best == nullptr || tr.hits > best->hits))
+                    best = &tr;
+            if (best != nullptr) {
+                targetId_ = best->id;
+                RCLCPP_INFO(get_logger(), "Locked on track #%d", targetId_);
+            }
+        }
+
+        // 8. Publish the confirmed tracks and the target.
         publish(msg.header);
     }
 
@@ -215,6 +245,7 @@ private:
 
         for (const auto& tr : tracks_) {
             if (!isConfirmed(tr)) continue;                           // tentative: not shown yet
+            const bool isTarget = (tr.id == targetId_);               // is this the locked one?
 
             vision_msgs::msg::Detection3D d;
             d.header = header;
@@ -237,8 +268,10 @@ private:
             sphere.type = visualization_msgs::msg::Marker::SPHERE;
             sphere.action = visualization_msgs::msg::Marker::ADD;
             sphere.pose = d.bbox.center;
-            sphere.scale.x = sphere.scale.y = sphere.scale.z = 0.15;
-            sphere.color.g = 1.0f;                                    // green
+            const double size = isTarget ? 0.20 : 0.15;               // target drawn a bit bigger
+            sphere.scale.x = sphere.scale.y = sphere.scale.z = size;
+            if (isTarget) sphere.color.r = 1.0f;                      // target: red
+            else          sphere.color.g = 1.0f;                      // others: green
             sphere.color.a = 0.6f;                                    // see-through
             sphere.lifetime = rclcpp::Duration::from_seconds(0.5);
             markers.markers.push_back(sphere);
@@ -251,19 +284,33 @@ private:
             label.scale.z = 0.12;                                     // text height (m)
             label.color.r = label.color.g = label.color.b = 1.0f;     // white
             label.color.a = 1.0f;
-            label.text = "#" + std::to_string(tr.id);
+            label.text = "#" + std::to_string(tr.id) + (isTarget ? " TARGET" : "");
             markers.markers.push_back(label);
         }
 
         tracksPub_->publish(out);
         markersPub_->publish(markers);
 
+        // The target's position, only while we have one. findTrack(-1) is always nullptr.
+        if (const Track* target = findTrack(targetId_)) {
+            geometry_msgs::msg::PointStamped p;
+            p.header = header;                                        // base_link, image time
+            p.point.x = target->kf.x(0);                              // filtered position (m)
+            p.point.y = target->kf.x(1);
+            p.point.z = target->kf.x(2);
+            targetPub_->publish(p);
+        }
+
+        const std::string targetText =
+            targetId_ == -1 ? "none" : "#" + std::to_string(targetId_);
         RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 1000,
-            "%zu tracks (%zu confirmed)", tracks_.size(), out.detections.size());
+            "%zu tracks (%zu confirmed), target %s",
+            tracks_.size(), out.detections.size(), targetText.c_str());
     }
 
-    std::vector<Track> tracks_;
+    std::vector< Track > tracks_;
     int nextId_{1};
+    int targetId_{-1};                                 // ID of the locked track, -1 = none
 
     std::string trackClass_;
     double sigmaMeas_, sigmaAccel_, sigmaVel0_, gate_, maxAgeConfirmed_, maxAgeTentative_;
@@ -272,6 +319,7 @@ private:
     rclcpp::Subscription<vision_msgs::msg::Detection3DArray>::SharedPtr sub_;
     rclcpp::Publisher<vision_msgs::msg::Detection3DArray>::SharedPtr tracksPub_;
     rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr markersPub_;
+    rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr targetPub_;
 };
 
 int main(int argc, char** argv) {

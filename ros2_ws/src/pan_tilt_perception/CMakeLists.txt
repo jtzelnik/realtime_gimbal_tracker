@@ -108,5 +108,17 @@ target_link_libraries(tracker_node PRIVATE
 )
 install(TARGETS tracker_node DESTINATION lib/${PROJECT_NAME})
 
+add_executable(aim_node src/aim_node.cpp)
+target_link_libraries(aim_node PRIVATE
+    rclcpp::rclcpp
+    Eigen3::Eigen
+    tf2::tf2
+    tf2_ros::tf2_ros
+    ${geometry_msgs_TARGETS}
+    ${sensor_msgs_TARGETS}
+    ${std_msgs_TARGETS}
+)
+install(TARGETS aim_node DESTINATION lib/${PROJECT_NAME})
+
 # Register ROS package
 ament_package()
