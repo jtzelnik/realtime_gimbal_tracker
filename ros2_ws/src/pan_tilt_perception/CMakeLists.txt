@@ -28,6 +28,7 @@ find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
+find_package(urdf REQUIRED)
 
 # Locate TensorRT headers
 find_path(TRT_INCLUDE NvInfer.h
@@ -117,12 +118,13 @@ install(TARGETS tracker_node DESTINATION lib/${PROJECT_NAME})
 
 add_executable(aim_node src/aim_node.cpp)
 target_link_libraries(aim_node PRIVATE
-    rclcpp::rclcpp
-    Eigen3::Eigen
-    tf2::tf2
-    tf2_ros::tf2_ros
-    ${geometry_msgs_TARGETS}
-    ${sensor_msgs_TARGETS}
+    rclcpp::rclcpp 
+    Eigen3::Eigen 
+    tf2::tf2 
+    tf2_ros::tf2_ros 
+    urdf::urdf 
+    ${geometry_msgs_TARGETS} 
+    ${sensor_msgs_TARGETS} 
     ${std_msgs_TARGETS}
 )
 install(TARGETS aim_node DESTINATION lib/${PROJECT_NAME})

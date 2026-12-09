@@ -3,6 +3,7 @@
 // In:  /tracker/target                       (geometry_msgs/PointStamped, base_link)
 //      /joint_states                         (sensor_msgs/JointState, measured servo angles)
 //      TF base_link -> aim_frame             (where the camera is looking right now)
+//      /robot_description                    (the URDF: each joint's velocity limit)
 // Out: /forward_position_controller/commands (std_msgs/Float64MultiArray, [yaw, pitch] rad)
 //
 // Motion is OFF by default: it only prints what it would command.
@@ -13,16 +14,19 @@
 //   2. Its angle right of centre is atan2(x, z), below centre atan2(y, z).
 //   3. Positive yaw turns the camera LEFT, positive pitch tilts it DOWN (from the URDF),
 //      so the wanted angles are  yaw = yaw_now - right_error,  pitch = pitch_now + down_error.
-//   4. Clamp to the limits and move toward the wanted angles at no more than max_speed.
+//   4. Clamp to the limits and move toward the wanted angles no faster than each joint's
+//      <limit velocity="..."> in the URDF. No motion until the URDF has been read.
 
 #include <rclcpp/rclcpp.hpp>                           // Node, timers, logging
 #include <geometry_msgs/msg/point_stamped.hpp>         // the target
 #include <sensor_msgs/msg/joint_state.hpp>             // measured joint angles
 #include <std_msgs/msg/float64_multi_array.hpp>        // the servo command
+#include <std_msgs/msg/string.hpp>                     // /robot_description is a string (the URDF XML)
 #include <tf2/exceptions.hpp>                          // tf2::TransformException
 #include <tf2_ros/buffer.hpp>                          // stores recent transforms
 #include <tf2_ros/transform_listener.hpp>              // fills the buffer from /tf
 #include <Eigen/Geometry>                              // Quaterniond, Vector3d
+#include <urdf/model.h>                                // parses URDF XML into joints and limits
 
 #include <algorithm>                                   // std::clamp
 #include <chrono>                                      // std::chrono::milliseconds
@@ -42,7 +46,6 @@ public:
         yawMax_        = declare_parameter<double>("yaw_max",  1.4);             // rad
         pitchMin_      = declare_parameter<double>("pitch_min", -0.6);           // rad, about -34 deg (up)
         pitchMax_      = declare_parameter<double>("pitch_max",  0.6);           // rad, about +34 deg (down)
-        maxSpeed_      = declare_parameter<double>("max_speed", 1.0);            // rad/s, same as homing
         deadband_      = declare_parameter<double>("deadband", 0.01);            // rad, about 0.6 deg
         targetTimeout_ = declare_parameter<double>("target_timeout", 0.5);       // s without a target -> hold
 
@@ -56,6 +59,12 @@ public:
                 targetTime_ = now();                   // and when it arrived
                 haveTarget_ = true;
             });
+
+        // robot_state_publisher publishes the URDF once, "transient local": a late subscriber
+        // still receives the last message. The QoS here must ask for the same durability.
+        descSub_ = create_subscription<std_msgs::msg::String>(
+            "/robot_description", rclcpp::QoS(1).transient_local().reliable(),
+            [this](std_msgs::msg::String::ConstSharedPtr msg) { onRobotDescription(msg->data); });
 
         jointSub_ = create_subscription<sensor_msgs::msg::JointState>(
             "/joint_states", 10,
@@ -71,6 +80,27 @@ public:
     }
 
 private:
+    // Read each joint's velocity limit (rad/s) from the URDF.
+    void onRobotDescription(const std::string& xml) {
+        urdf::Model model;
+        if (!model.initString(xml)) {                                 // parse the XML
+            RCLCPP_ERROR(get_logger(), "Could not parse /robot_description");
+            return;
+        }
+        const auto yaw = model.getJoint("yaw_joint");                 // nullptr if missing
+        const auto pitch = model.getJoint("pitch_joint");
+        if (!yaw || !pitch || !yaw->limits || !pitch->limits ||
+            yaw->limits->velocity <= 0.0 || pitch->limits->velocity <= 0.0) {
+            RCLCPP_ERROR(get_logger(), "URDF has no positive <limit velocity> on yaw_joint/pitch_joint");
+            return;
+        }
+        yawMaxSpeed_ = yaw->limits->velocity;
+        pitchMaxSpeed_ = pitch->limits->velocity;
+        haveLimits_ = true;
+        RCLCPP_INFO(get_logger(), "URDF speed limits: yaw %.2f rad/s, pitch %.2f rad/s",
+                    yawMaxSpeed_, pitchMaxSpeed_);
+    }
+
     // Pick yaw_joint and pitch_joint out of /joint_states by name (the order is not guaranteed).
     void onJointState(const sensor_msgs::msg::JointState& msg) {
         bool gotYaw = false, gotPitch = false;
@@ -89,6 +119,13 @@ private:
         if (!haveJoints_ || (now() - jointTime_).seconds() > 0.5) {
             RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000, "No fresh /joint_states");
             haveCmd_ = false;                                         // restart from measured later
+            return;
+        }
+
+        // No speed limits yet (URDF not received): never move without them.
+        if (!haveLimits_) {
+            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000, "Waiting for /robot_description");
+            haveCmd_ = false;
             return;
         }
 
@@ -139,10 +176,11 @@ private:
         yawWant = std::clamp(yawWant, yawMin_, yawMax_);
         pitchWant = std::clamp(pitchWant, pitchMin_, pitchMax_);
 
-        // 5. Move toward the wanted angles, at most max_speed * 40 ms per tick.
-        const double maxStep = maxSpeed_ * kDt;
-        cmdYaw_ += std::clamp(yawWant - cmdYaw_, -maxStep, maxStep);
-        cmdPitch_ += std::clamp(pitchWant - cmdPitch_, -maxStep, maxStep);
+        // 5. Move toward the wanted angles, at most (URDF velocity limit) * 40 ms per tick.
+        const double yawStep = yawMaxSpeed_ * kDt;
+        const double pitchStep = pitchMaxSpeed_ * kDt;
+        cmdYaw_ += std::clamp(yawWant - cmdYaw_, -yawStep, yawStep);
+        cmdPitch_ += std::clamp(pitchWant - cmdPitch_, -pitchStep, pitchStep);
 
         // 6. Send it (only if enabled). Order [yaw, pitch], as in controllers.yaml.
         if (enable_) {
@@ -162,12 +200,13 @@ private:
     // parameters
     bool enable_;
     std::string aimFrame_;
-    double yawMin_, yawMax_, pitchMin_, pitchMax_, maxSpeed_, deadband_, targetTimeout_;
+    double yawMin_, yawMax_, pitchMin_, pitchMax_, deadband_, targetTimeout_;
 
     // state
     geometry_msgs::msg::PointStamped target_;
     rclcpp::Time targetTime_, jointTime_;
-    bool haveTarget_{false}, haveJoints_{false}, haveCmd_{false};
+    bool haveTarget_{false}, haveJoints_{false}, haveCmd_{false}, haveLimits_{false};
+    double yawMaxSpeed_{0.0}, pitchMaxSpeed_{0.0};     // rad/s, from the URDF
     double yawMeas_{0.0}, pitchMeas_{0.0};             // measured angles (rad)
     double cmdYaw_{0.0}, cmdPitch_{0.0};               // last command (rad)
 
@@ -176,6 +215,7 @@ private:
     std::shared_ptr<tf2_ros::TransformListener> tfListener_;
     rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr targetSub_;
     rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr jointSub_;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr descSub_;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr cmdPub_;
     rclcpp::TimerBase::SharedPtr timer_;
 };
