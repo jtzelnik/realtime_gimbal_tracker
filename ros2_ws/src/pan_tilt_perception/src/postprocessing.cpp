@@ -3,6 +3,18 @@
 #include <iostream>    // std::cout
 #include <stdexcept>   // std::runtime_error
 #include <vector>      // std::vector
+#include <string>      // std::string
+
+// How many classes the loaded engine outputs. unpackBoxes() sets it from the
+// engine's output shape on every frame; 80 = a stock COCO model.
+static int gNumClasses = 80;
+
+// Text shown for a detection. A 1-class engine is our fine-tuned remote model,
+// whose class 0 is "remote"; the COCO table's entry 0 would wrongly say "person".
+static std::string className(const char* cocoName){
+    if (gNumClasses == 1) return "remote";
+    return cocoName;
+}
 
 // Which detector's output to decode is chosen at COMPILE time:
 //   YOLO26 defined     -> YOLO26 (also YOLOv8/YOLO11) output [1, 84, 8400]
@@ -38,7 +50,8 @@ void perception::Postprocessing::unpackBoxes(const perception::Inference& infere
         const int cands = inference.getOutCols();         // 8400 candidate boxes
         if (attrs > cands || attrs < 5)                   // e.g. a YOLOv5 engine is 25200 x 85
             throw std::runtime_error("unexpected output shape: expected [1, 4+classes, candidates] (YOLO26/v8 layout)");
-        const int numClasses = attrs - 4;                 // 80
+        const int numClasses = attrs - 4;                 // 80 (COCO) or 1 (remote model)
+        gNumClasses = numClasses;                         // remembered for the label text
         const float* out = inference.getHostOutput().get();   // start of the CPU copy of the output
 
         // Best class per candidate. Walk the score rows one at a time: each row is 8400
@@ -87,6 +100,7 @@ void perception::Postprocessing::unpackBoxes(const perception::Inference& infere
 
         if (inference.getOutCols() > inference.getOutRows())  // e.g. a YOLO26 engine is 84 x 8400
             throw std::runtime_error("unexpected output shape: expected [1, candidates, 5+classes] (YOLOv5 layout)");
+        gNumClasses = inference.getOutCols() - 5;            // 85 - 5 = 80 classes
 
         for (int i = 0; i < inference.getOutRows(); ++i) {
         //  pointer to beginning of current candidate bounding box's 85 attributes
@@ -134,7 +148,7 @@ void perception::Postprocessing::NMS(int& n, const FrameBuffer& buffer){
                 << " | Age: " << ageMs << " ms\n";
 
         for (int k : keep_) {
-            std::cout << kNames_[classIds_[k]]
+            std::cout << className(kNames_[classIds_[k] % 80])
                     << " | Confidence: " << scores_[k]
                     << " | Box: " << boxes_[k]
                     << '\n';
@@ -145,7 +159,7 @@ void perception::Postprocessing::NMS(int& n, const FrameBuffer& buffer){
 void perception::Postprocessing::drawAnnotations(const FrameBuffer& buffer){
     for (int k : keep_) {
         cv::rectangle(buffer.frame, boxes_[k], cv::Scalar(0, 255, 0), 2);
-        std::string label = std::string(kNames_[classIds_[k] % 80]) + " " + cv::format("%.2f", scores_[k]);
+        std::string label = className(kNames_[classIds_[k] % 80]) + " " + cv::format("%.2f", scores_[k]);
         cv::putText(buffer.frame, label, boxes_[k].tl() + cv::Point(0, -5), cv::FONT_HERSHEY_SIMPLEX, 1, cv::Scalar(0, 255, 0), 1);
     }
 }

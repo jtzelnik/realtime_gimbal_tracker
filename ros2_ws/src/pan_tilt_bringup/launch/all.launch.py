@@ -87,7 +87,7 @@ def generate_launch_description():
         name="perception_node",
         output="screen",
         parameters=[{
-            "engine_path": "/app/models/yolo26/remote26s.engine",
+            "engine_path": "/app/models/yolo26/remote26s_r3.engine",
             # "engine_path": "/app/models/yolov5/yolov5s.engine",   # with -DUSE_YOLO26=OFF
             "frame_id": "oak_rgb_optical_frame",   # colour camera: detection + aligned depth
             "confidence_threshold": 0.5,
