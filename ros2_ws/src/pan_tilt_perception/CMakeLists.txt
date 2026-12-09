@@ -98,5 +98,15 @@ install(TARGETS perception_node
     DESTINATION lib/${PROJECT_NAME}
 )
 
+add_executable(tracker_node src/tracker_node.cpp)
+target_link_libraries(tracker_node PRIVATE
+    rclcpp::rclcpp
+    Eigen3::Eigen
+    ${vision_msgs_TARGETS}
+    ${geometry_msgs_TARGETS}
+    ${visualization_msgs_TARGETS}
+)
+install(TARGETS tracker_node DESTINATION lib/${PROJECT_NAME})
+
 # Register ROS package
 ament_package()

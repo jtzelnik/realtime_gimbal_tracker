@@ -204,6 +204,15 @@ int main(int argc, char** argv) {
         const auto& keep = postprocessing.getKeep();
         const auto& classIds = postprocessing.getClassIds();
 
+        // empty array message, refreshed every loop
+        vision_msgs::msg::Detection3DArray det3d;
+        // copy header from viz message. 
+        det3d.header = marker.header;
+
+        ////////////////////////////////////
+        std::vector<std::pair<cv::Point, std::string>> labels;
+        ////////////////////////////////////
+
         if (!keep.empty()) {
             try {
                 // Retrieve camera pose at image acquisition time
@@ -225,8 +234,15 @@ int main(int argc, char** argv) {
                         buffers[current].depth
                     );
 
-                    if (!position)
-                        continue;
+                    if (!position) continue;
+
+                        //filter
+                    if (position->z() < 0.6f || position->z() > 6.0f) continue;
+                    if (classIds[k] != 0) continue;
+
+                    ////////////////////////////////////////////////////
+                    labels.emplace_back(boxes[k].tl(), cv::format("Z=%.2f m", position->z()));
+                    //////////////////////////////////////////////////
 
                     const Eigen::Vector3d pCamera =
                         position->cast<double>();
@@ -242,6 +258,20 @@ int main(int argc, char** argv) {
                     point.z = pBase.z();
 
                     marker.points.push_back(point);
+
+                    /////////////////////////////////////////
+                    vision_msgs::msg::Detection3D d;
+                    d.header = det3d.header;
+                    d.bbox.center.position = point;
+
+                    vision_msgs::msg::ObjectHypothesisWithPose h;
+                    h.hypothesis.class_id = std::to_string(classIds[k]);
+                    h.hypothesis.score = postprocessing.getScores()[k];
+                    h.pose.pose.position = point;
+
+                    d.results.push_back(h);
+                    det3d.detections.push_back(d);
+                    /////////////////////////////////////////
 
                     // Print diagnostic every 60 processed frames
                     if (n % 60 == 0) {
@@ -271,6 +301,7 @@ int main(int argc, char** argv) {
         }
 
         spatialPub->publish(marker);
+        detection3dPub->publish(det3d);
 
 
         /********************************************************************************************************/
@@ -295,6 +326,12 @@ int main(int argc, char** argv) {
         }
 
         postprocessing.drawAnnotations(buffers[current]);
+
+        //////////////////////////////////////////////////////////////////////////
+        for (const auto& [corner, text] : labels)
+    cv::putText(buffers[current].frame, text, corner + cv::Point(0, 40),
+                cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(255), 2);
+        /////////////////////////////////////////////////////////////////////////
 
         if (annotatedPub->get_subscription_count() > 0) {
             const cv::Mat& frame = buffers[current].frame;

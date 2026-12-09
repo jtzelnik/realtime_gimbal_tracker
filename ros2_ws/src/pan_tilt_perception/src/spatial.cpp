@@ -12,15 +12,13 @@ perception::Spatial::Spatial(const Eigen::Matrix3f& K)
 std::optional<Eigen::Vector3f>
 perception::Spatial::backProject(const cv::Rect& box,const cv::Mat& depth) const {
 
-    if (depth.empty() || depth.type() != CV_16UC1)
-        return std::nullopt;
+    if (depth.empty() || depth.type() != CV_16UC1) return std::nullopt;
 
     const cv::Rect bounds(0, 0, depth.cols, depth.rows);
 
     const cv::Rect clipped = box & bounds;
 
-    if (clipped.empty())
-        return std::nullopt;
+    if (clipped.empty()) return std::nullopt;
 
     const int w = std::max(1, int(clipped.width * roiScale_));
     const int h = std::max(1, int(clipped.height * roiScale_));
@@ -33,7 +31,6 @@ perception::Spatial::backProject(const cv::Rect& box,const cv::Mat& depth) const
     );
 
     // sample depth map
-
     std::vector<std::uint16_t> samples;
 
     const int total =

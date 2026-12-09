@@ -10,9 +10,19 @@
 perception::OAK_D::OAK_D(){
 
     // Create camera nodes
+    auto rgb = pipeline_.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_A);
+
     auto left = pipeline_.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_B);
 
     auto right = pipeline_.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_C);
+    
+    auto rgbOut = rgb->requestOutput(
+        {camW_, camH_},
+        dai::ImgFrame::Type::BGR888i,
+        dai::ImgResizeMode::CROP,
+        fps_,
+        true
+    );
 
     // Request monochrome camera outputs
     auto leftOut = left->requestOutput(
@@ -43,7 +53,7 @@ perception::OAK_D::OAK_D(){
     stereo->setSubpixel(true);
     // Extends the minimum measurable distance
     stereo->setExtendedDisparity(false);
-    stereo->setDepthAlign(dai::StereoDepthConfig::AlgorithmControl::DepthAlign::RECTIFIED_LEFT);
+    rgbOut->link(stereo->inputAlignTo);
 
     auto sync = pipeline_.create<dai::node::Sync>();
 
@@ -51,7 +61,7 @@ perception::OAK_D::OAK_D(){
     sync->setSyncThreshold(std::chrono::milliseconds(5));
     sync->setSyncAttempts(-1);
 
-    stereo->rectifiedLeft.link(sync->inputs["left"]);
+        rgbOut->link(sync->inputs["rgb"]);
     stereo->depth.link(sync->inputs["depth"]);
 
     syncQueue_ = sync->out.createOutputQueue(1, false);

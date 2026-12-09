@@ -22,7 +22,9 @@ namespace perception{
         // intrinsic matrix of oak-d s-2
         Eigen::Matrix3f K_{Eigen::Matrix3f::Identity()};
         const int camW_{1280};
-        const int camH_{800};
-        const float fps_{30.0f};
+        const int camH_{960};
+        const int monoW_{1280};
+        const int monoH_{800};
+        const float fps_{25.0f};
     };
 }
