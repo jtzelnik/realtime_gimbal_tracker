@@ -39,6 +39,7 @@ void perception::Inference::loadEngine(const char* enginePath)
         // create stream buffer object pointing to serialized tensorRT engine
         // ate positions the stream at the end of the file
     std::ifstream engineFile(enginePath, std::ios::binary | std::ios::ate);
+
         // make sure buffer properly established
     if (!engineFile) throw std::runtime_error(std::string("Cannot open file: ") + enginePath);
 
@@ -46,7 +47,7 @@ void perception::Inference::loadEngine(const char* enginePath)
     const auto fsize = engineFile.tellg();
     if (fsize <= 0) throw std::runtime_error(std::string("File empty: ") + enginePath);
 
-        // initialize the vector to the size of the engine file
+        // initialize vector to the size of the engine file
     std::vector<char> engineData(fsize);
 
         // set the stream to the beggining of the file
@@ -64,6 +65,7 @@ void perception::Inference::loadEngine(const char* enginePath)
             // deserialize the cuda engine through the runtime inference object 
                 // Holds weights, in/out specifications, selected tactics, execution structure.
     engine_.reset(runtime_->deserializeCudaEngine(engineData.data(), engineData.size()));
+
     if (!engine_) throw std::runtime_error(std::string("Engine load failed: ") + enginePath);
 
         // create an Execution context
@@ -75,10 +77,8 @@ void perception::Inference::loadEngine(const char* enginePath)
 }
 
 void perception::Inference::allocateMemory(perception::FrameBuffer(&buffers)[2]){
-    // ---------------------------------------------------------------- 2. find tensors
-    // A YOLOv5 engine has 1 input  ("images",  1x3x640x640  float)
-    //                 and 1 output ("output0", 1x25200x85   float).
-    // We look the names up instead of hard-coding them.
+    
+    // We look up the names of input/output tensors instead of hard-coding them.
     const char* inName = nullptr;
     const char* outName = nullptr;
     for (int i = 0; i < engine_->getNbIOTensors(); ++i) {
@@ -86,10 +86,10 @@ void perception::Inference::allocateMemory(perception::FrameBuffer(&buffers)[2])
         if (engine_->getTensorIOMode(n) == nvinfer1::TensorIOMode::kINPUT) inName = n;
         else if (!outName) outName = n;
         if (engine_->getTensorDataType(n) != nvinfer1::DataType::kFLOAT) throw std::runtime_error(std::string("tensor ") + n + " is not FP32; this simple version expects FP32 I/O");
-
     }
-    nvinfer1::Dims inDims  = engine_->getTensorShape(inName);    // [1,3,640,640]
-    nvinfer1::Dims outDims = engine_->getTensorShape(outName);   // [1,25200,85]
+
+    nvinfer1::Dims inDims  = engine_->getTensorShape(inName);    
+    nvinfer1::Dims outDims = engine_->getTensorShape(outName);   
     netInBatch_ = int(inDims.d[0]);
     netInChannels_ = int(inDims.d[1]);
     netInH_ = int(inDims.d[2]);
@@ -98,14 +98,14 @@ void perception::Inference::allocateMemory(perception::FrameBuffer(&buffers)[2])
     netOutPredictions_ = int(outDims.d[2]);     // 85 = cx,cy,w,h, objectness, 80 class scores
     std::cout << "input " << inName << " " << netInW_ << "x" << netInH_ << ", output " << outName << " " << netOutCandidates_ << "x" << netOutPredictions_ << "\n";
 
-    // ---------------------------------------------------------------- 3. GPU memory
+    // ----------------------------------------------------------------  GPU memory
     //  Calculate memory requirements
         //  Only need to allocate memory for data exchange with the inference engine (input & output)
         //  cast to 8 bytes to avoid overflow
-    inBytes_  = size_t(3) * netInH_ * netInW_ * sizeof(float);
+    inBytes_  = size_t(netInChannels_) * netInH_ * netInW_ * sizeof(float);
     outBytes_ = size_t(netOutCandidates_) * netOutPredictions_ * sizeof(float);
 
-    //  Declare memory pointers
+    //  Declare memory pointers (CUDA malloc wants void**)
     void* dIn{nullptr};
     void* dOut{nullptr};
     

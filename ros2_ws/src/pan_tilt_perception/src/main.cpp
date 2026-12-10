@@ -100,22 +100,29 @@ vision_msgs::msg::Detection2DArray makeDetectionMessage(const perception::Postpr
 }
 
 int main(int argc, char** argv) {
+    // Initialize ROS for the process
     rclcpp::init(argc, argv);
 
+    // Instantiate node in heap with shared pointer in stack
     auto node = std::make_shared<rclcpp::Node>("perception_node");
 
+    // hand a shared pointer to the node's clock to the buffer so timestamps are synchronized
+        // buffer stores the last several seconds of every transform indexed by time
     tf2_ros::Buffer tfBuffer{node->get_clock()};
 
+    // Subscribes to /tf (moving links send periodically) and /tf_static (fixed links sent once), populates the buffer
     tf2_ros::TransformListener tfListener{tfBuffer};
 
+    // frame for which to get the transformation from the sensor frame
     const std::string targetFrame{"base_link"};
 
-    // define default parameter values
+    // define default parameter values (overwritten from launch or CLI)
     const auto enginePath = node->declare_parameter<std::string>("engine_path", "/app/models/yolov5s.engine");
     const auto frameId = node->declare_parameter<std::string>("frame_id", "oak_left_rectified_optical_frame");
     const float CONF = node->declare_parameter<double>("confidence_threshold", 0.25);
     const float IOU = node->declare_parameter<double>("iou_threshold", 0.45);
 
+    // create shared_ptr to publisher object associated with the main node on the ros graph
     auto detectionPub = node->create_publisher<vision_msgs::msg::Detection2DArray>("/perception/detections", rclcpp::SensorDataQoS());
     auto imagePub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_rect", rclcpp::SensorDataQoS());
     auto annotatedPub = node->create_publisher<sensor_msgs::msg::Image>("/perception/image_annotated", rclcpp::SensorDataQoS());
@@ -123,8 +130,10 @@ int main(int argc, char** argv) {
     auto spatialPub = node->create_publisher<visualization_msgs::msg::Marker>("/perception/spatial_markers", 1);
     auto detection3dPub = node->create_publisher<vision_msgs::msg::Detection3DArray>("/perception/detections_3d", rclcpp::SensorDataQoS());
 
+    // instantiate an array of two buffers for multi frame processing
     perception::FrameBuffer buffers[2];
 
+    // 
     perception::Inference inference{enginePath.c_str(), buffers};
     
     perception::OAK_D oak_d;
@@ -163,7 +172,6 @@ int main(int argc, char** argv) {
         postprocessing.unpackBoxes(inference, preprocessing);
 
         postprocessing.NMS(n, buffers[current]);
-
 
         // Construct header using image acquisition time
         std_msgs::msg::Header header;
