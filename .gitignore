@@ -23,3 +23,7 @@ runs/
 build/
 install/
 log/
+
+# fine tuning
+xal/
+datasets/
