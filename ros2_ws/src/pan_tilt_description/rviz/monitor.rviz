@@ -1,13 +1,13 @@
 Panels:
   - Class: rviz_common/Displays
-    Help Height: 70
+    Help Height: 138
     Name: Displays
     Property Tree Widget:
       Expanded:
-        - /Image2/Status1
         - /Image2/Topic1
+        - /MarkerArray1
       Splitter Ratio: 0.5
-    Tree Height: 761
+    Tree Height: 1386
 Visualization Manager:
   Class: ""
   Displays:
@@ -52,12 +52,28 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
+        oak_left_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        oak_left_rectified_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
         oak_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
           Value: true
         oak_rgb_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        oak_right_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        oak_right_rectified_optical_frame:
           Alpha: 1
           Show Axes: false
           Show Trail: false
@@ -75,6 +91,10 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
+        tfmini_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
         tfmini_range_frame:
           Alpha: 1
           Show Axes: false
@@ -123,7 +143,7 @@ Visualization Manager:
         Value: /tfmini/range
       Value: true
     - Class: rviz_default_plugins/Image
-      Enabled: true
+      Enabled: false
       Max Value: 3000
       Median window: 5
       Min Value: 0
@@ -134,8 +154,8 @@ Visualization Manager:
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Best Effort
-        Value: /oak/stereo/image_raw/compressedDepth
-      Value: true
+        Value: /perception/depth
+      Value: false
     - Class: rviz_default_plugins/Image
       Enabled: true
       Max Value: 1
@@ -148,7 +168,20 @@ Visualization Manager:
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Best Effort
-        Value: /oak/rgb/image_raw/compressed
+        Value: /perception/image_annotated
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: MarkerArray
+      Namespaces:
+        track_ids: true
+        tracks: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /tracker/markers
       Value: true
   Enabled: true
   Global Options:
@@ -165,35 +198,35 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 1.1092382669448853
+      Distance: 2.3139491081237793
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
         Swap Stereo Eyes: false
         Value: false
       Focal Point:
-        X: 0.038873933255672455
-        Y: -0.09601161628961563
-        Z: 0.08687973022460938
+        X: -0.06511888653039932
+        Y: -0.17670509219169617
+        Z: 0.41989827156066895
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.5603983998298645
+      Pitch: 0.41039857268333435
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz_default_plugins)
-      Yaw: 2.358571767807007
+      Yaw: 1.353571891784668
     Saved: ~
 Window Geometry:
   Displays:
     collapsed: false
-  Height: 1241
+  Height: 2190
   Hide Left Dock: false
   Hide Right Dock: false
   Image:
     collapsed: false
-  QMainWindow State: 000000ff00000000fd00000001000000000000015600000483fc0200000003fb000000100044006900730070006c006100790073010000003b0000037a000000c700fffffffb0000000a0049006d00610067006501000003bb000001030000001600fffffffb0000000a0049006d00610067006500000003ea000000d40000001600ffffff000005a60000048300000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
-  Width: 1794
-  X: 981
-  Y: 641
+  QMainWindow State: 000000ff00000000fd00000001000000000000050f000007fcfc0200000003fb000000100044006900730070006c0061007900730100000069000006580000017800fffffffb0000000a0049006d0061006700650000000661000002040000002100fffffffb0000000a0049006d00610067006501000006cd000001980000002100ffffff000004b4000007fc00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  Width: 2511
+  X: 1552
+  Y: 192
