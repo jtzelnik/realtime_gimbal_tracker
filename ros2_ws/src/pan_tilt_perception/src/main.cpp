@@ -110,6 +110,7 @@ int main(int argc, char** argv) {
 
     const std::string targetFrame{"base_link"};
 
+    // define default parameter values
     const auto enginePath = node->declare_parameter<std::string>("engine_path", "/app/models/yolov5s.engine");
     const auto frameId = node->declare_parameter<std::string>("frame_id", "oak_left_rectified_optical_frame");
     const float CONF = node->declare_parameter<double>("confidence_threshold", 0.25);
