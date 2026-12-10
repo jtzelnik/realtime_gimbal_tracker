@@ -370,6 +370,16 @@
           rpy="-0.00036151 -0.00433817 -0.00276832"/>
   </joint>
 
+    <!-- Add to pan_tilt.urdf.xacro, next to the oak_*_optical_frame blocks.
+      Lidar beam in optical convention (z forward, x right, y down), same axes as oak_rgb_optical_frame. -->
+  <link name="tfmini_optical_frame"/>
+  <joint name="tfmini_optical_joint" type="fixed">
+      <parent link="tfmini_range_frame"/>
+      <child link="tfmini_optical_frame"/>
+      <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+
   <xacro:arg name="use_hardware" default="false"/>
   <xacro:arg name="serial_port" default="/dev/ttyACM0"/>
   <xacro:arg name="baud_rate" default="1000000"/>

@@ -13,7 +13,9 @@
 //   1. Express the target in the camera's own frame (x right, y down, z forward).
 //   2. Its angle right of centre is atan2(x, z), below centre atan2(y, z).
 //   3. Positive yaw turns the camera LEFT, positive pitch tilts it DOWN (from the URDF),
-//      so the wanted angles are  yaw = yaw_now - right_error,  pitch = pitch_now + down_error.
+//      so the wanted angles are  yaw = yaw_now - gain*right_error,  pitch = pitch_now + gain*down_error.
+//      gain < 1 corrects only part of the error each tick. The target and joint angles arrive
+//      late, so correcting all of it at once overshoots and wobbles.
 //   4. Clamp to the limits and move toward the wanted angles no faster than each joint's
 //      <limit velocity="..."> in the URDF. No motion until the URDF has been read.
 
@@ -48,6 +50,7 @@ public:
         pitchMax_      = declare_parameter<double>("pitch_max",  0.6);           // rad, about +34 deg (down)
         deadband_      = declare_parameter<double>("deadband", 0.01);            // rad, about 0.6 deg
         targetTimeout_ = declare_parameter<double>("target_timeout", 0.5);       // s without a target -> hold
+        gain_          = declare_parameter<double>("gain", 0.3);                 // fraction of the error fixed per tick (0..1)
 
         tfBuffer_   = std::make_unique<tf2_ros::Buffer>(get_clock());
         tfListener_ = std::make_shared<tf2_ros::TransformListener>(*tfBuffer_);
@@ -169,8 +172,8 @@ private:
         // 3. Wanted joint angles. Inside the deadband keep the current command (no jitter).
         double yawWant = cmdYaw_;
         double pitchWant = cmdPitch_;
-        if (std::abs(errRight) > deadband_) yawWant = yawMeas_ - errRight;     // + yaw = turn left
-        if (std::abs(errDown) > deadband_)  pitchWant = pitchMeas_ + errDown;  // + pitch = tilt down
+        if (std::abs(errRight) > deadband_) yawWant = yawMeas_ - gain_ * errRight;   // + yaw = turn left
+        if (std::abs(errDown) > deadband_)  pitchWant = pitchMeas_ + gain_ * errDown; // + pitch = tilt down
 
         // 4. Never outside the limits.
         yawWant = std::clamp(yawWant, yawMin_, yawMax_);
@@ -200,7 +203,7 @@ private:
     // parameters
     bool enable_;
     std::string aimFrame_;
-    double yawMin_, yawMax_, pitchMin_, pitchMax_, deadband_, targetTimeout_;
+    double yawMin_, yawMax_, pitchMin_, pitchMax_, deadband_, targetTimeout_, gain_;
 
     // state
     geometry_msgs::msg::PointStamped target_;
