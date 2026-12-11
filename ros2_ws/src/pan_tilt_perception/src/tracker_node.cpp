@@ -218,6 +218,7 @@ private:
             RCLCPP_INFO(get_logger(), "Target #%d lost", targetId_);
             targetId_ = -1;                                           // -1 = no target
         }
+        
         if (targetId_ == -1) {
             const Track* best = nullptr;
             for (const auto& tr : tracks_)

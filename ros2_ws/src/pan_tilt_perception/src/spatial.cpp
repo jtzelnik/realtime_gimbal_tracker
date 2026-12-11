@@ -56,18 +56,13 @@ perception::Spatial::backProject(const cv::Rect& box,const cv::Mat& depth) const
     }
 
     //reject unreliable observations
+    if (samples.empty()) return std::nullopt;
 
-    if (samples.empty())
-        return std::nullopt;
+    const float validFraction = float(samples.size()) / float(total);
 
-    const float validFraction =
-        float(samples.size()) / float(total);
-
-    if (validFraction < minValidFraction_)
-        return std::nullopt;
+    if (validFraction < minValidFraction_) return std::nullopt;
 
     // calculate median depth
-
     auto middle = samples.begin() + samples.size() / 2;
 
     std::nth_element(

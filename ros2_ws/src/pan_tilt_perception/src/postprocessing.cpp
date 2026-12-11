@@ -160,6 +160,6 @@ void perception::Postprocessing::drawAnnotations(const FrameBuffer& buffer){
     for (int k : keep_) {
         cv::rectangle(buffer.frame, boxes_[k], cv::Scalar(0, 255, 0), 2);
         std::string label = className(kNames_[classIds_[k] % 80]) + " " + cv::format("%.2f", scores_[k]);
-        cv::putText(buffer.frame, label, boxes_[k].tl() + cv::Point(0, -5), cv::FONT_HERSHEY_SIMPLEX, 1, cv::Scalar(0, 255, 0), 1);
+        cv::putText(buffer.frame, label, boxes_[k].tl() + cv::Point(0, -5), cv::FONT_HERSHEY_SIMPLEX, 2, cv::Scalar(0, 255, 0), 2);
     }
 }
