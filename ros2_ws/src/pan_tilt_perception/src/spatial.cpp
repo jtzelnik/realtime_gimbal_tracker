@@ -16,13 +16,16 @@ perception::Spatial::backProject(const cv::Rect& box,const cv::Mat& depth) const
 
     const cv::Rect bounds(0, 0, depth.cols, depth.rows);
 
+    // crops the box to the edges of the depth map frame
     const cv::Rect clipped = box & bounds;
 
     if (clipped.empty()) return std::nullopt;
 
+    // ensures the clipped region is at least 1 pixel wide and high
     const int w = std::max(1, int(clipped.width * roiScale_));
     const int h = std::max(1, int(clipped.height * roiScale_));
 
+    // define ROI rect
     const cv::Rect roi(
         clipped.x + (clipped.width - w) / 2,
         clipped.y + (clipped.height - h) / 2,
@@ -73,11 +76,14 @@ perception::Spatial::backProject(const cv::Rect& box,const cv::Mat& depth) const
         samples.end()
     );
 
+     //convert median Z-depth to meters
     const float Z = float(*middle) * 0.001f;
 
     // back project into 3D
+        // get roi center
     const float u = roi.x + (roi.width - 1) * 0.5f;
     const float v = roi.y + (roi.height - 1) * 0.5f;
+        // 
     const Eigen::Vector3f pixel{u, v, 1.0f};
     const Eigen::Vector3f ray = Kinv_ * pixel;
     const Eigen::Vector3f position = Z * ray;

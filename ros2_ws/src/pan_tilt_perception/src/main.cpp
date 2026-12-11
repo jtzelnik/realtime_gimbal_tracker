@@ -51,11 +51,13 @@ Eigen::Isometry3d toEigenTransform(const geometry_msgs::msg::TransformStamped& t
 
 rclcpp::Time toRosTimestamp(const rclcpp::Node& node, const std::chrono::steady_clock::time_point& timestamp)
 {
+    // system monotonic
     const auto steadyNow = std::chrono::steady_clock::now();
+    // system wall-clock
     const auto rosNow = node.now();
-
+    // nanoseconds since image was created
     const auto age = std::chrono::duration_cast<std::chrono::nanoseconds>(steadyNow - timestamp);
-
+    // wallclock time when the image was taken
     return rosNow - rclcpp::Duration::from_nanoseconds(age.count());
 }
 
@@ -173,14 +175,16 @@ int main(int argc, char** argv) {
 
         postprocessing.NMS(n, buffers[current]);
 
-        // Construct header using image acquisition time
+        // Construct header
         std_msgs::msg::Header header;
 
+        // gets wallclock time of image creation
         header.stamp = toRosTimestamp(
             *node,
             buffers[current].timestamp
         );
 
+        // which coordinate frame the numbers in the message are wrt
         header.frame_id = frameId;
 
         // Configure spatial visualization marker
@@ -224,7 +228,7 @@ int main(int argc, char** argv) {
 
         if (!keep.empty()) {
             try {
-                // Retrieve camera pose at image acquisition time
+                // Retrieve camera (wrt base) pose at image acquisition time
                 const auto tf = tfBuffer.lookupTransform(
                     targetFrame,
                     frameId,
@@ -251,10 +255,9 @@ int main(int argc, char** argv) {
 
                     ////////////////////////////////////////////////////
                     labels.emplace_back(boxes[k].tl(), cv::format("Z=%.2f m", position->z()));
-                    //////////////////////////////////////////////////
+                    ////////////////////////////////////////////////////
 
-                    const Eigen::Vector3d pCamera =
-                        position->cast<double>();
+                    const Eigen::Vector3d pCamera = position->cast<double>();
 
                     // Transform point into robot base coordinates
                     const Eigen::Vector3d pBase = T * pCamera;
@@ -291,9 +294,7 @@ int main(int argc, char** argv) {
                             << "\n";
                     }
                 }
-
             } catch (const tf2::TransformException& e) {
-
                 RCLCPP_WARN_THROTTLE(
                     node->get_logger(),
                     *node->get_clock(),
@@ -311,7 +312,6 @@ int main(int argc, char** argv) {
 
         spatialPub->publish(marker);
         detection3dPub->publish(det3d);
-
 
         /********************************************************************************************************/
         detectionPub->publish(makeDetectionMessage(postprocessing, header));
