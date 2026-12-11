@@ -50,7 +50,7 @@ public:
         pitchMax_      = declare_parameter<double>("pitch_max",  0.6);           // rad, about +34 deg (down)
         deadband_      = declare_parameter<double>("deadband", 0.01);            // rad, about 0.6 deg
         targetTimeout_ = declare_parameter<double>("target_timeout", 0.5);       // s without a target -> hold
-        gain_          = declare_parameter<double>("gain", 0.3);                 // fraction of the error fixed per tick (0..1)
+        gain_          = declare_parameter<double>("gain", 1);                 // fraction of the error fixed per tick (0..1)
 
         tfBuffer_   = std::make_unique<tf2_ros::Buffer>(get_clock());
         tfListener_ = std::make_shared<tf2_ros::TransformListener>(*tfBuffer_);

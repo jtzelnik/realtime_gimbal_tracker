@@ -1,5 +1,7 @@
 #include "postprocessing.hpp"
 
+#include <rclcpp/rclcpp.hpp>
+
 #include <iostream>    // std::cout
 #include <stdexcept>   // std::runtime_error
 #include <vector>      // std::vector
@@ -133,27 +135,7 @@ void perception::Postprocessing::unpackBoxes(const perception::Inference& infere
 #endif  // YOLO26
 
 void perception::Postprocessing::NMS(int& n, const FrameBuffer& buffer){
-
     cv::dnn::NMSBoxes(boxes_, scores_, CONF_, IOU_, keep_);
-
-    if (++n % 60 == 0) {
-
-        double ageMs =
-            std::chrono::duration<double, std::milli>(
-                std::chrono::steady_clock::now() - buffer.timestamp
-            ).count();
-
-        std::cout << "Frame: " << buffer.sequenceNumber
-                << " | Objects: " << keep_.size()
-                << " | Age: " << ageMs << " ms\n";
-
-        for (int k : keep_) {
-            std::cout << className(kNames_[classIds_[k] % 80])
-                    << " | Confidence: " << scores_[k]
-                    << " | Box: " << boxes_[k]
-                    << '\n';
-        }
-    }
 }
 
 void perception::Postprocessing::drawAnnotations(const FrameBuffer& buffer){

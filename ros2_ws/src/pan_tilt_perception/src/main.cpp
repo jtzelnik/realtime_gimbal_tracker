@@ -168,7 +168,7 @@ int main(int argc, char** argv) {
     // retreive first frame from oak_d queue and populate buffer, wait until available
     bool ready = preprocessing.prepareFrame(buffers[current], oak_d.getQueue(), true);
 
-    while (ready && oak_d.getPipeline().isRunning() && rclcpp::ok()) {
+    while (ready && oak_d.getPipeline().isRunning() && rclcpp::ok() && ++n) {
 
         //  record start time of processing current frame
         auto t0 = std::chrono::steady_clock::now();
@@ -190,10 +190,7 @@ int main(int argc, char** argv) {
         std_msgs::msg::Header header;
 
         // gets wallclock time of image creation
-        header.stamp = toRosTimestamp(
-            *node,
-            buffers[current].timestamp
-        );
+        header.stamp = toRosTimestamp(*node, buffers[current].timestamp);
 
         // which coordinate frame the numbers in the message are wrt
         header.frame_id = frameId;
@@ -213,7 +210,6 @@ int main(int argc, char** argv) {
         marker.type = visualization_msgs::msg::Marker::SPHERE_LIST;
         marker.action = visualization_msgs::msg::Marker::ADD;
 
-        // 
         marker.pose.orientation.w = 1.0;
 
         // marker size
@@ -236,10 +232,10 @@ int main(int argc, char** argv) {
         const auto& classIds = postprocessing.getClassIds();
 
         // empty array message, refreshed every loop
-        vision_msgs::msg::Detection3DArray det3d;
+        vision_msgs::msg::Detection3DArray detection3dArray;
 
         // copy header from marker message. 
-        det3d.header = marker.header;
+        detection3dArray.header = marker.header;
 
         if (!keep.empty()) {
             try {
@@ -254,6 +250,7 @@ int main(int argc, char** argv) {
                 // Convert ROS transformation to Eigen
                 const Eigen::Isometry3d T = toEigenTransform(tf);
 
+                // create a hypothesis 
                 for (int k : keep) { // for every index of a kept detection from NMS
 
                     // Back-project detection into camera coordinates
@@ -281,18 +278,18 @@ int main(int argc, char** argv) {
 
                     /////////////////////////////////////////
                     // Detection3DArray contains a vector of Detection3D
-                    vision_msgs::msg::Detection3D d;
-                    d.header = det3d.header;
-                    d.bbox.center.position = point;
+                    vision_msgs::msg::Detection3D detection3d;
+                    detection3d.header = detection3dArray.header;
+                    detection3d.bbox.center.position = point;
 
                     // Detection3D contains a vector of ObjectHypothesisWithPose
-                    vision_msgs::msg::ObjectHypothesisWithPose h;
-                    h.hypothesis.class_id = std::to_string(classIds[k]);
-                    h.hypothesis.score = postprocessing.getScores()[k];
-                    h.pose.pose.position = point;
+                    vision_msgs::msg::ObjectHypothesisWithPose objectHypothesisWithPose;
+                    objectHypothesisWithPose.hypothesis.class_id = std::to_string(classIds[k]);
+                    objectHypothesisWithPose.hypothesis.score = postprocessing.getScores()[k];
+                    objectHypothesisWithPose.pose.pose.position = point;
 
-                    d.results.push_back(h);
-                    det3d.detections.push_back(d);
+                    detection3d.results.push_back(objectHypothesisWithPose);
+                    detection3dArray.detections.push_back(detection3d);
                     /////////////////////////////////////////
 
                 }
@@ -308,10 +305,13 @@ int main(int argc, char** argv) {
         }
 
         // Clear previous markers if no valid measurements exist
-        if (marker.points.empty()) { marker.action = visualization_msgs::msg::Marker::DELETE; }
+        if (marker.points.empty()) marker.action = visualization_msgs::msg::Marker::DELETE;
 
-        spatialPub->publish(marker);
-        detection3dPub->publish(det3d);
+        // publish object detection markers for rviz
+        spatialPub->publish(marker); //perception/spatial_markers
+
+        // publish detections for tracker
+        detection3dPub->publish(detection3dArray); //perception/detections_3d
 
         // publish rgb image
         if (imagePub->get_subscription_count() > 0) { // if anything subscribes to /perception/image_rect
@@ -324,7 +324,6 @@ int main(int argc, char** argv) {
         // publish depth image
         if (depthPub->get_subscription_count() > 0) { // if anything subscribes to /perception/image_depth
             auto depthMsg = cv_bridge::CvImage(header, "16UC1", buffers[current].depth).toImageMsg();
-
             depthPub->publish(*depthMsg);
         }
         
@@ -337,21 +336,25 @@ int main(int argc, char** argv) {
             annotatedPub->publish(*msg);
         }
 
-
+        // Calculate per-frame processing time
+        double ms_proc = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        // calculate time since frame was created.
+        double ageMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - buffers[current].timestamp).count();
 
         // get next frame from the oak-d queue
-        if (!nextReady && oak_d.getPipeline().isRunning()) {
-            nextReady = preprocessing.prepareFrame(buffers[next], oak_d.getQueue(), true);
-        }
+        if (!nextReady && oak_d.getPipeline().isRunning()) nextReady = preprocessing.prepareFrame(buffers[next], oak_d.getQueue(), true);
 
         current = next;
         ready = nextReady;
 
-
-                // Calculate per=frame processing time
-        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        // Calculate time since image was created
+        double ms_loop = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        
         // increments frame counter, prints processing time every 100 frames
-        if (++n % 100 == 0) {RCLCPP_INFO(node->get_logger(), "%d frames, %.1f ms/frame (%.0f FPS)", n, ms, 1000.0 / ms);}
+
+        if (n % 100 == 0) {RCLCPP_INFO(node->get_logger(), "Frame age (after publishing): %.1fms", ageMs);
+                           RCLCPP_INFO(node->get_logger(), "Processing: %31d frames, %.1f ms/frame (%.0f FPS)", n, ms_proc, 1000.0 / ms_proc);
+                           RCLCPP_INFO(node->get_logger(), "Full loop (include frame aquisition): %d frames, %.1f ms/frame (%.0f FPS)", n, ms_loop, 1000.0 / ms_loop);}
 
         rclcpp::spin_some(node);
     }

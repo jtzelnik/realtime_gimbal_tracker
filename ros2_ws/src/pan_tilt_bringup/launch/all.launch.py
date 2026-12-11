@@ -90,7 +90,7 @@ def generate_launch_description():
             "engine_path": "/app/models/yolo26/remote26s_r5.engine",
             # "engine_path": "/app/models/yolov5/yolov5s.engine",   # with -DUSE_YOLO26=OFF
             "frame_id": "oak_rgb_optical_frame",   # colour camera: detection + aligned depth
-            "confidence_threshold": 0.25,
+            "confidence_threshold": 0.4,
             "iou_threshold": 0.45,
         }],
     ),
