@@ -11,7 +11,7 @@ A pan/tilt gimbal that detects, tracks and points a laser at a moving target, ru
 **Hardware:** 2× Feetech STS3250 servos · OAK-D S2 (RGB + depth + IMU) · TFmini Plus lidar ·
 laser switched by an ESP32 · Jetson Orin Nano (robot), x86 laptop (development + RViz over Ethernet)
 
-**Software:** ROS 2 Jazzy, ros2_control running on isolated core, DepthAI v3 handling stereo image depth processing, fine-tuned YOLO26 running on an Orin Nano-optimized TensorRT engine, all in one Docker image that builds on both x86 and the Orin.
+**Software:** ROS 2 Jazzy, ros2_control running on isolated core, DepthAI v3 handling stereo image depth processing, fine-tuned YOLO26 running on an Orin Nano-optimized TensorRT engine, all in one Docker image that builds on both x86 and the Orin. Aiming is running on a PID loop at this time (TODO: MPC)
 
 ## Pipeline
 ```
