@@ -7,11 +7,11 @@ services:
 
   # Name of a service, arbitrary. (devcontainer.json refers to it by this name; rename both
   # together if you ever rename it)
-  hello_world:
+  tracker_dev:
 
     # specifies the name and tag of the docker image associated with the service
     # repository:tag
-    image: my-pytorch-app:latest
+    image: realtime_gimbal_tracker:latest
 
     # specify how to build the image. default settings if absent
     build:

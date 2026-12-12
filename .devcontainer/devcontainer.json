@@ -1,7 +1,7 @@
 {
-  "name": "pytorch_vision",
+  "name": "realtime_gimbal_tracker",
   "dockerComposeFile": "../docker-compose.yml",
-  "service": "hello_world",
+  "service": "tracker_dev",
   "workspaceFolder": "/app",
 
   // Runs on the HOST (not in the container) every time VS Code starts the container.
