@@ -1,5 +1,13 @@
 # RealTime Gimbal Tracker
 
+<p align="center">
+  <img src="docs/media/tracker_gif.gif" width="49%" alt="Pan/tilt gimbal with OAK-D camera on the bench">
+  <img src="docs/media/tracker_rviz.gif" width="49%" alt="The same gimbal visualized in RViz">
+</p>
+<p align="center">
+  <em>Left: the physical gimbal (Feetech servos, OAK-D S2, Jetson Orin Nano). Right: live RViz view of the robot model.</em>
+</p>
+
 Working draft. Dev environment + robot code for the pan/tilt laser tracker: a two-axis
 Feetech STS3250 gimbal with an OAK-D S2 camera, a TFmini Plus lidar and a laser on it,
 eventually tracking the tip of an inverted pendulum. Everything runs in one Docker image that builds
