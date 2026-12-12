@@ -1,8 +1,8 @@
 # RealTime Gimbal Tracker
 
 <p align="center">
-  <img src="docs/media/tracker_gif.gif" width="49%" alt="Pan/tilt gimbal with OAK-D camera on the bench">
-  <img src="docs/media/tracker_rviz.gif" width="49%" alt="The same gimbal visualized in RViz">
+  <img src="docs/media/tracker_vid_small.gif" width="49%" alt="Pan/tilt gimbal with OAK-D camera on the bench">
+  <img src="docs/media/tracker_rviz_small.gif" width="49%" alt="The same gimbal visualized in RViz">
 </p>
 <p align="center">
   <em>Left: the physical gimbal (Feetech servos, OAK-D S2, Jetson Orin Nano). Right: live RViz view of the robot model.</em>
