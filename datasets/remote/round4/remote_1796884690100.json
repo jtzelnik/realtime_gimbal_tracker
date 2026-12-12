@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "remote",
+      "score": 0.697,
+      "points": [
+        [
+          604.175840435606,
+          237.76901707504737
+        ],
+        [
+          724.469696969697,
+          237.76901707504737
+        ],
+        [
+          724.469696969697,
+          458.4090909090909
+        ],
+        [
+          604.175840435606,
+          458.4090909090909
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "remote_1796884690100.jpg",
+  "imageData": null,
+  "imageHeight": 960,
+  "imageWidth": 1280,
+  "description": ""
+}

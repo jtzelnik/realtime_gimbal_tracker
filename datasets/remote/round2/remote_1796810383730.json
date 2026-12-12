@@ -1,0 +1,100 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "remote",
+      "score": 0.243,
+      "points": [
+        [
+          618.1903575550426,
+          357.61257842092806
+        ],
+        [
+          688.1060606060606,
+          357.61257842092806
+        ],
+        [
+          688.1060606060606,
+          490.98484848484844
+        ],
+        [
+          618.1903575550426,
+          490.98484848484844
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "label": "remote",
+      "score": 0.227,
+      "points": [
+        [
+          816.9599720348012,
+          359.16666666666663
+        ],
+        [
+          903.2575757575759,
+          359.16666666666663
+        ],
+        [
+          903.2575757575759,
+          427.72683808297825
+        ],
+        [
+          816.9599720348012,
+          427.72683808297825
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "remote",
+      "score": null,
+      "points": [
+        [
+          558.939393939394,
+          309.9242424242424
+        ],
+        [
+          647.9545454545455,
+          309.9242424242424
+        ],
+        [
+          647.9545454545455,
+          371.66666666666663
+        ],
+        [
+          558.939393939394,
+          371.66666666666663
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "remote_1796810383730.jpg",
+  "imageData": null,
+  "imageHeight": 960,
+  "imageWidth": 1280,
+  "description": ""
+}

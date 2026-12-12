@@ -4,10 +4,9 @@ Panels:
     Name: Displays
     Property Tree Widget:
       Expanded:
-        - /Image2/Topic1
-        - /MarkerArray1
+        - /annotated_rgb1/Topic1
       Splitter Ratio: 0.5
-    Tree Height: 1386
+    Tree Height: 507
 Visualization Manager:
   Class: ""
   Displays:
@@ -147,7 +146,7 @@ Visualization Manager:
       Max Value: 3000
       Median window: 5
       Min Value: 0
-      Name: Image
+      Name: depth_map
       Normalize Range: false
       Topic:
         Depth: 5
@@ -161,7 +160,7 @@ Visualization Manager:
       Max Value: 1
       Median window: 5
       Min Value: 0
-      Name: Image
+      Name: annotated_rgb
       Normalize Range: true
       Topic:
         Depth: 5
@@ -172,7 +171,7 @@ Visualization Manager:
       Value: true
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
-      Name: MarkerArray
+      Name: tracks
       Namespaces:
         track_ids: true
         tracks: true
@@ -182,6 +181,19 @@ Visualization Manager:
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /tracker/markers
+      Value: true
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: object_detections
+      Namespaces:
+        spatial_detections: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /perception/spatial_markers
       Value: true
   Enabled: true
   Global Options:
@@ -198,25 +210,25 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 2.3139491081237793
+      Distance: 6.143533229827881
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
         Swap Stereo Eyes: false
         Value: false
       Focal Point:
-        X: -0.06511888653039932
-        Y: -0.17670509219169617
-        Z: 0.41989827156066895
+        X: -0.060682520270347595
+        Y: -0.18363474309444427
+        Z: 0.43325257301330566
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.41039857268333435
+      Pitch: 0.545398473739624
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz_default_plugins)
-      Yaw: 1.353571891784668
+      Yaw: 1.5985716581344604
     Saved: ~
 Window Geometry:
   Displays:
@@ -224,9 +236,11 @@ Window Geometry:
   Height: 2190
   Hide Left Dock: false
   Hide Right Dock: false
-  Image:
+  QMainWindow State: 000000ff00000000fd00000001000000000000067a000007fcfc0200000003fb000000100044006900730070006c0061007900730100000069000002e90000017800fffffffb0000001a0061006e006e006f00740061007400650064005f007200670062010000035e000005070000002100fffffffb0000001200640065007000740068005f006d006100700000000772000000f30000002100ffffff000005c3000007fc00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  Width: 3145
+  X: 782
+  Y: 3051
+  annotated_rgb:
     collapsed: false
-  QMainWindow State: 000000ff00000000fd00000001000000000000050f000007fcfc0200000003fb000000100044006900730070006c0061007900730100000069000006580000017800fffffffb0000000a0049006d0061006700650000000661000002040000002100fffffffb0000000a0049006d00610067006501000006cd000001980000002100ffffff000004b4000007fc00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
-  Width: 2511
-  X: 1552
-  Y: 192
+  depth_map:
+    collapsed: false

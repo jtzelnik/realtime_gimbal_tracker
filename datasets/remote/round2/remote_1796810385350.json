@@ -1,0 +1,101 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "remote",
+      "score": 0.714,
+      "points": [
+        [
+          764.8786103219697,
+          364.8484848484848
+        ],
+        [
+          846.8181818181819,
+          364.8484848484848
+        ],
+        [
+          846.8181818181819,
+          430.4875636245264
+        ],
+        [
+          764.8786103219697,
+          430.4875636245264
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "remote",
+      "score": null,
+      "points": [
+        [
+          630.1515151515151,
+          224.31818181818184
+        ],
+        [
+          658.939393939394,
+          224.31818181818184
+        ],
+        [
+          658.939393939394,
+          317.8787878787879
+        ],
+        [
+          630.1515151515151,
+          317.8787878787879
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "remote",
+      "score": null,
+      "points": [
+        [
+          632.8030303030304,
+          289.8484848484849
+        ],
+        [
+          702.878787878788,
+          289.8484848484849
+        ],
+        [
+          702.878787878788,
+          347.8030303030303
+        ],
+        [
+          632.8030303030304,
+          347.8030303030303
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "remote_1796810385350.jpg",
+  "imageData": null,
+  "imageHeight": 960,
+  "imageWidth": 1280,
+  "description": ""
+}

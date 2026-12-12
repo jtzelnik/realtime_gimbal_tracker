@@ -1,0 +1,100 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "remote",
+      "score": 0.332,
+      "points": [
+        [
+          1023.5157396721117,
+          479.6212121212121
+        ],
+        [
+          1133.560606060606,
+          479.6212121212121
+        ],
+        [
+          1133.560606060606,
+          604.3075020530007
+        ],
+        [
+          1023.5157396721117,
+          604.3075020530007
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "label": "remote",
+      "score": 0.112,
+      "points": [
+        [
+          581.6599121093752,
+          345.5352394797585
+        ],
+        [
+          713.1060606060606,
+          345.5352394797585
+        ],
+        [
+          713.1060606060606,
+          516.7424242424242
+        ],
+        [
+          581.6599121093752,
+          516.7424242424242
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "remote",
+      "score": null,
+      "points": [
+        [
+          665.7575757575759,
+          412.57575757575756
+        ],
+        [
+          941.5151515151516,
+          412.57575757575756
+        ],
+        [
+          941.5151515151516,
+          668.6363636363636
+        ],
+        [
+          665.7575757575759,
+          668.6363636363636
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "remote_1796810382106.jpg",
+  "imageData": null,
+  "imageHeight": 960,
+  "imageWidth": 1280,
+  "description": ""
+}
