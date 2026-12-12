@@ -1,4 +1,4 @@
-# pytorch_vision
+# RealTime Gimbal Tracker
 
 Working draft. Dev environment + robot code for the pan/tilt laser tracker: a two-axis
 Feetech STS3250 gimbal with an OAK-D S2 camera, a TFmini Plus lidar and a laser on it,
