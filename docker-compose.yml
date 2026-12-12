@@ -37,6 +37,15 @@ services:
     #  the host's /dev/shm instead of a private 2 GB one
     ipc: host
 
+    # real-time: lets process in the container use SHED_FIFO priorities and lock memory
+    cap_add:
+      - SYS_NICE
+    ulimits:
+      rtprio: 99
+      memlock:
+        soft: -1
+        hard: -1
+
     environment:
       # nodes only see each other with the same domain id; use the same one on both machines
       - ROS_DOMAIN_ID=0

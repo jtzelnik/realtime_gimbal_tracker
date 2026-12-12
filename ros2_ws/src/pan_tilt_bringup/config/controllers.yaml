@@ -1,6 +1,9 @@
 controller_manager:
   ros__parameters:
     update_rate: 25
+    cpu_affinity: 4  #run ros2_control on isolated cpu 4
+    thread_priority: 50 # FIFO priority of ros2_control
+    lock_memory: true # calls mlockall at startup to prevent page faults
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
     forward_position_controller:

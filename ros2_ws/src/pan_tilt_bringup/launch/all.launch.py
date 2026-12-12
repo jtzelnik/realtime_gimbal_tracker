@@ -94,4 +94,11 @@ def generate_launch_description():
             "iou_threshold": 0.45,
         }],
     ),
+
+    Node(package='pan_tilt_perception', executable='aim_node', name='aim_node',
+         prefix='taskset -c 5',
+         parameters=[{'enable': True}], output='screen'),
+
+    Node(package='pan_tilt_perception', executable='tracker_node',
+         prefix='taskset -c 5')
 ])
